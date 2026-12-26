@@ -1,0 +1,34 @@
+{
+  "expo": {
+    "name": "Inventor Lab",
+    "slug": "inventor-lab",
+    "version": "0.1.0",
+    "scheme": "inventorlab",
+    "orientation": "default",
+    "userInterfaceStyle": "dark",
+    "newArchEnabled": true,
+    "splash": {
+      "backgroundColor": "#0B101E"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.inventorlab.app"
+    },
+    "android": {
+      "package": "com.inventorlab.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#0B101E"
+      }
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    },
+    "plugins": [
+      "expo-router"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

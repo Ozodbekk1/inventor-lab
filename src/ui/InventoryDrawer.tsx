@@ -1,0 +1,453 @@
+import React, { useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { COMPONENT_LIST } from '../core/components/catalog';
+import { ComponentCategory, ComponentType } from '../core/components/types';
+import { useLabStore } from '../store/useLabStore';
+import { THEME } from './theme';
+
+interface InventoryDrawerProps {
+  visible: boolean;
+  onClose: () => void;
+}
+
+const CATEGORIES: Array<{ id: 'all' | ComponentCategory; label: string }> = [
+  { id: 'all', label: 'All Parts' },
+  { id: 'power', label: 'Power' },
+  { id: 'microcontrollers', label: 'MCU' },
+  { id: 'prototyping', label: 'Boards' },
+  { id: 'passive', label: 'Passive' },
+  { id: 'output', label: 'Output' },
+  { id: 'input', label: 'Input' },
+];
+
+const SPEC_BADGES: Record<ComponentType, string> = {
+  battery_9v: '9V DC · 0.5Ω',
+  arduino_uno: '5V / 3.3V · MCU',
+  breadboard_mini: 'MB-102 · Buses',
+  resistor: '330 Ω · 1/4W',
+  led: '5mm · Vf 2.0V',
+  push_button: '6×6mm · NO',
+  toggle_switch: 'SPST · Slide',
+};
+
+/**
+ * Miniature realistic hardware thumbnail drawn with pure RN views so every
+ * component card in the inventory is visually recognizable at a glance.
+ */
+const HardwarePreviewBadge: React.FC<{ type: ComponentType }> = ({ type }) => {
+  switch (type) {
+    case 'battery_9v':
+      return (
+        <View style={previewStyles.batteryWrap}>
+          <View style={previewStyles.batteryCopper} />
+          <View style={previewStyles.batteryBlack} />
+        </View>
+      );
+    case 'arduino_uno':
+      return (
+        <View style={previewStyles.arduinoWrap}>
+          <View style={previewStyles.arduinoUsb} />
+          <View style={previewStyles.arduinoChip} />
+        </View>
+      );
+    case 'breadboard_mini':
+      return (
+        <View style={previewStyles.bbWrap}>
+          <View style={previewStyles.bbRedLine} />
+          <View style={previewStyles.bbTrench} />
+          <View style={previewStyles.bbBlueLine} />
+        </View>
+      );
+    case 'resistor':
+      return (
+        <View style={previewStyles.resWrap}>
+          <View style={previewStyles.resWire} />
+          <View style={previewStyles.resBody}>
+            <View style={[previewStyles.resBand, { backgroundColor: '#EA580C' }]} />
+            <View style={[previewStyles.resBand, { backgroundColor: '#EA580C' }]} />
+            <View style={[previewStyles.resBand, { backgroundColor: '#78350F' }]} />
+            <View style={[previewStyles.resBand, { backgroundColor: '#D4AF37' }]} />
+          </View>
+          <View style={previewStyles.resWire} />
+        </View>
+      );
+    case 'led':
+      return (
+        <View style={previewStyles.ledWrap}>
+          <View style={previewStyles.ledDome} />
+          <View style={previewStyles.ledLegs}>
+            <View style={[previewStyles.ledLeg, { height: 10 }]} />
+            <View style={[previewStyles.ledLeg, { height: 7 }]} />
+          </View>
+        </View>
+      );
+    case 'push_button':
+      return (
+        <View style={previewStyles.btnWrap}>
+          <View style={previewStyles.btnCap} />
+        </View>
+      );
+    case 'toggle_switch':
+      return (
+        <View style={previewStyles.swWrap}>
+          <View style={previewStyles.swTrack}>
+            <View style={previewStyles.swKnob} />
+          </View>
+        </View>
+      );
+  }
+};
+
+export const InventoryDrawer: React.FC<InventoryDrawerProps> = ({
+  visible,
+  onClose,
+}) => {
+  const [category, setCategory] = useState<'all' | ComponentCategory>('all');
+  const addComponent = useLabStore((s) => s.addComponent);
+
+  if (!visible) return null;
+
+  const filtered =
+    category === 'all'
+      ? COMPONENT_LIST
+      : COMPONENT_LIST.filter((c) => c.category === category);
+
+  const handlePlace = (type: ComponentType) => {
+    addComponent(type);
+    onClose();
+  };
+
+  return (
+    <View style={styles.drawer}>
+      <View style={styles.header}>
+        <View style={styles.headerLeft}>
+          <Ionicons name="hardware-chip-outline" size={16} color={THEME.primary} />
+          <Text style={styles.title}>Hardware Parts Tray</Text>
+        </View>
+        <Pressable onPress={onClose} style={styles.closeBtn}>
+          <Ionicons name="close" size={16} color={THEME.textMuted} />
+          <Text style={styles.closeText}>Close</Text>
+        </Pressable>
+      </View>
+
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.tabs}
+      >
+        {CATEGORIES.map((cat) => (
+          <Pressable
+            key={cat.id}
+            onPress={() => setCategory(cat.id)}
+            style={[styles.tab, category === cat.id && styles.tabActive]}
+          >
+            <Text style={[styles.tabText, category === cat.id && styles.tabTextActive]}>
+              {cat.label}
+            </Text>
+          </Pressable>
+        ))}
+      </ScrollView>
+
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.cards}
+      >
+        {filtered.map((item) => (
+          <Pressable
+            key={item.type}
+            accessibilityLabel={`Add ${item.name}`}
+            onPress={() => handlePlace(item.type)}
+            style={styles.card}
+          >
+            <View style={styles.cardHeader}>
+              <HardwarePreviewBadge type={item.type} />
+              <View style={styles.specPill}>
+                <Text style={styles.specText}>{SPEC_BADGES[item.type]}</Text>
+              </View>
+            </View>
+            <Text style={styles.cardTitle}>{item.name}</Text>
+            <Text style={styles.cardDesc} numberOfLines={2}>
+              {item.description}
+            </Text>
+            <View style={styles.cardCtaRow}>
+              <Ionicons name="add-circle" size={14} color={THEME.primary} />
+              <Text style={styles.cardCta}>Place on Bench</Text>
+            </View>
+          </Pressable>
+        ))}
+      </ScrollView>
+    </View>
+  );
+};
+
+const previewStyles = StyleSheet.create({
+  batteryWrap: {
+    width: 34,
+    height: 22,
+    borderRadius: 4,
+    overflow: 'hidden',
+    flexDirection: 'row',
+    borderWidth: 1,
+    borderColor: '#475569',
+  },
+  batteryCopper: {
+    width: 11,
+    height: '100%',
+    backgroundColor: '#C97A2B',
+  },
+  batteryBlack: {
+    flex: 1,
+    backgroundColor: '#111827',
+  },
+  arduinoWrap: {
+    width: 36,
+    height: 24,
+    borderRadius: 4,
+    backgroundColor: '#007C84',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 3,
+  },
+  arduinoUsb: {
+    width: 8,
+    height: 10,
+    backgroundColor: '#CBD5E1',
+    borderRadius: 1,
+  },
+  arduinoChip: {
+    width: 16,
+    height: 7,
+    backgroundColor: '#111827',
+    borderRadius: 1,
+  },
+  bbWrap: {
+    width: 36,
+    height: 24,
+    borderRadius: 4,
+    backgroundColor: '#F1F5F9',
+    justifyContent: 'space-between',
+    padding: 3,
+  },
+  bbRedLine: {
+    height: 2,
+    backgroundColor: '#DC2626',
+  },
+  bbTrench: {
+    height: 4,
+    backgroundColor: '#CBD5E1',
+  },
+  bbBlueLine: {
+    height: 2,
+    backgroundColor: '#2563EB',
+  },
+  resWrap: {
+    width: 36,
+    height: 22,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  resWire: {
+    width: 6,
+    height: 2,
+    backgroundColor: '#CBD5E1',
+  },
+  resBody: {
+    width: 22,
+    height: 11,
+    borderRadius: 4,
+    backgroundColor: '#DEC195',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-evenly',
+  },
+  resBand: {
+    width: 2.5,
+    height: '100%',
+  },
+  ledWrap: {
+    width: 28,
+    height: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  ledDome: {
+    width: 14,
+    height: 14,
+    borderTopLeftRadius: 7,
+    borderTopRightRadius: 7,
+    borderBottomLeftRadius: 2,
+    borderBottomRightRadius: 2,
+    backgroundColor: '#EF4444',
+  },
+  ledLegs: {
+    flexDirection: 'row',
+    gap: 4,
+  },
+  ledLeg: {
+    width: 2,
+    backgroundColor: '#CBD5E1',
+  },
+  btnWrap: {
+    width: 24,
+    height: 24,
+    borderRadius: 4,
+    backgroundColor: '#CBD5E1',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: '#1E293B',
+  },
+  btnCap: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    backgroundColor: '#1E293B',
+  },
+  swWrap: {
+    width: 34,
+    height: 20,
+    borderRadius: 4,
+    backgroundColor: '#CBD5E1',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  swTrack: {
+    width: 24,
+    height: 10,
+    borderRadius: 3,
+    backgroundColor: '#0F172A',
+    justifyContent: 'center',
+    alignItems: 'flex-end',
+    paddingHorizontal: 2,
+  },
+  swKnob: {
+    width: 9,
+    height: 7,
+    borderRadius: 2,
+    backgroundColor: '#10B981',
+  },
+});
+
+const styles = StyleSheet.create({
+  drawer: {
+    position: 'absolute',
+    left: 12,
+    right: 12,
+    bottom: 62,
+    backgroundColor: THEME.surfaceGlass,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: THEME.borderStrong,
+    padding: 14,
+    zIndex: 28,
+  },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
+  headerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  title: {
+    color: THEME.text,
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  closeBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 9,
+    backgroundColor: THEME.surfaceElevated,
+  },
+  closeText: {
+    color: THEME.textMuted,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  tabs: {
+    gap: 6,
+    paddingBottom: 10,
+  },
+  tab: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: THEME.surfaceElevated,
+    borderWidth: 1,
+    borderColor: THEME.border,
+  },
+  tabActive: {
+    backgroundColor: THEME.primary,
+    borderColor: THEME.primary,
+  },
+  tabText: {
+    color: THEME.textMuted,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  tabTextActive: {
+    color: '#080D18',
+  },
+  cards: {
+    gap: 10,
+  },
+  card: {
+    width: 182,
+    padding: 12,
+    borderRadius: 14,
+    backgroundColor: THEME.surface,
+    borderWidth: 1,
+    borderColor: THEME.border,
+    gap: 6,
+  },
+  cardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 6,
+  },
+  specPill: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+    backgroundColor: THEME.surfaceElevated,
+  },
+  specText: {
+    color: THEME.textMuted,
+    fontSize: 9,
+    fontWeight: '800',
+    fontFamily: THEME.monoFont,
+  },
+  cardTitle: {
+    color: THEME.text,
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  cardDesc: {
+    color: THEME.textMuted,
+    fontSize: 11,
+    lineHeight: 15,
+  },
+  cardCtaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    marginTop: 2,
+  },
+  cardCta: {
+    color: THEME.primary,
+    fontSize: 11,
+    fontWeight: '800',
+  },
+});

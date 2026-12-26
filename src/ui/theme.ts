@@ -1,0 +1,30 @@
+import { Platform } from 'react-native';
+
+export const THEME = {
+  bg: '#080D18',
+  bgAccent: '#0D1526',
+  surface: '#0F172A',
+  surfaceElevated: '#182438',
+  surfaceGlass: 'rgba(11, 18, 32, 0.90)',
+  border: 'rgba(148, 163, 184, 0.18)',
+  borderStrong: 'rgba(148, 163, 184, 0.34)',
+  text: '#F8FAFC',
+  textMuted: '#94A3B8',
+  textDim: '#64748B',
+  primary: '#06B6D4',
+  primarySoft: 'rgba(6, 182, 212, 0.16)',
+  primaryDark: '#0891B2',
+  success: '#10B981',
+  successSoft: 'rgba(16, 185, 129, 0.18)',
+  warning: '#F59E0B',
+  warningSoft: 'rgba(245, 158, 11, 0.18)',
+  danger: '#EF4444',
+  dangerSoft: 'rgba(239, 68, 68, 0.18)',
+  purple: '#8B5CF6',
+  purpleSoft: 'rgba(139, 92, 246, 0.18)',
+  monoFont: Platform.select({
+    ios: 'Menlo',
+    android: 'monospace',
+    default: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+  }),
+} as const;
