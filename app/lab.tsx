@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Modal,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -8,13 +9,17 @@ import {
   View,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import * as ScreenOrientation from 'expo-screen-orientation';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 import { LabViewport } from '../src/renderer3d/LabViewport';
 import { useLabStore } from '../src/store/useLabStore';
 import { useProgressStore } from '../src/store/useProgressStore';
 import { DiagnosticsBar } from '../src/ui/DiagnosticsBar';
 import { InventoryDrawer } from '../src/ui/InventoryDrawer';
+import { LabTutorialOverlay } from '../src/ui/LabTutorialOverlay';
 import { MissionHud } from '../src/ui/MissionHud';
+import { MultimeterPanel } from '../src/ui/MultimeterPanel';
 import { PropertiesSheet } from '../src/ui/PropertiesSheet';
 import { THEME } from '../src/ui/theme';
 import { ToolRail } from '../src/ui/ToolRail';
@@ -24,6 +29,7 @@ export default function LabScreen() {
   const router = useRouter();
   const [inventoryOpen, setInventoryOpen] = useState(false);
   const [saveModalVisible, setSaveModalVisible] = useState(false);
+  const [tutorialVisible, setTutorialVisible] = useState(false);
 
   const projectId = useLabStore((s) => s.projectId);
   const projectName = useLabStore((s) => s.projectName);
@@ -34,6 +40,15 @@ export default function LabScreen() {
 
   const saveProject = useProgressStore((s) => s.saveProject);
   const [draftName, setDraftName] = useState(projectName);
+
+  // Rotate to landscape ONLY inside the 3D Lab playground; restore portrait on exit
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE).catch(() => {});
+    return () => {
+      ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {});
+    };
+  }, []);
 
   const openSaveModal = () => {
     setDraftName(projectName);
@@ -54,7 +69,7 @@ export default function LabScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
+    <SafeAreaView style={styles.safe} edges={['top', 'left', 'right', 'bottom']}>
       <TopBar onBack={() => router.back()} onSave={openSaveModal} />
 
       <View style={styles.workspace}>
@@ -69,12 +84,27 @@ export default function LabScreen() {
 
         <PropertiesSheet />
 
+        <MultimeterPanel />
+
         <InventoryDrawer
           visible={inventoryOpen}
           onClose={() => setInventoryOpen(false)}
         />
 
         <DiagnosticsBar />
+
+        <Pressable
+          accessibilityLabel="Open Lab Tutorial"
+          onPress={() => setTutorialVisible(true)}
+          style={styles.helpFab}
+        >
+          <Ionicons name="help" size={16} color={THEME.primary} />
+        </Pressable>
+
+        <LabTutorialOverlay
+          visible={tutorialVisible}
+          onDismiss={() => setTutorialVisible(false)}
+        />
       </View>
 
       {/* Local Save Project Modal */}
@@ -124,6 +154,20 @@ const styles = StyleSheet.create({
   workspace: {
     flex: 1,
     position: 'relative',
+  },
+  helpFab: {
+    position: 'absolute',
+    right: 12,
+    top: 10,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: THEME.surfaceGlass,
+    borderWidth: 1,
+    borderColor: THEME.borderStrong,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 19,
   },
   modalBackdrop: {
     flex: 1,

@@ -12,6 +12,7 @@ export type ComponentCategory =
 export type ComponentType =
   // Power
   | 'battery_9v'
+  | 'battery_4xaa'
   | 'solar_panel'
   // Microcontrollers & SBCs
   | 'arduino_uno'
@@ -21,23 +22,30 @@ export type ComponentType =
   | 'breadboard_mini'
   // Passives & Switching
   | 'resistor'
+  | 'diode_1n4007'
+  | 'transistor_npn'
   | 'capacitor'
   | 'potentiometer'
   | 'relay_module'
   // Outputs & Displays
   | 'led'
   | 'rgb_led'
+  | 'seven_segment'
   | 'buzzer'
   | 'lcd_1602'
+  | 'oled_ssd1306'
   // Inputs
   | 'push_button'
   | 'toggle_switch'
+  | 'joystick_module'
   // Sensors
   | 'sensor_ultrasonic'
   | 'sensor_temp_humidity'
   | 'sensor_soil_moisture'
   | 'sensor_light'
   | 'sensor_pir'
+  | 'sensor_flame'
+  | 'ir_receiver'
   // Actuators
   | 'dc_motor'
   | 'servo_motor'

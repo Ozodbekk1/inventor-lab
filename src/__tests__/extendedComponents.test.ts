@@ -8,8 +8,8 @@ import { Wire } from '../core/circuit/types';
 describe('Extended 26-Component Library & Simulation', () => {
   const engine = new SimulationEngine();
 
-  it('registers all 26 hardware components across all categories', () => {
-    expect(COMPONENT_LIST.length).toBe(26);
+  it('registers all 34 hardware components across all categories', () => {
+    expect(COMPONENT_LIST.length).toBe(34);
     const categories = new Set(COMPONENT_LIST.map((c) => c.category));
     expect(categories.has('sensors')).toBe(true);
     expect(categories.has('actuators')).toBe(true);

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useLabStore } from '../store/useLabStore';
 import { THEME } from './theme';
@@ -10,6 +10,8 @@ interface TopBarProps {
 }
 
 export const TopBar: React.FC<TopBarProps> = ({ onBack, onSave }) => {
+  const { height } = useWindowDimensions();
+  const isCompact = height < 520;
   const projectName = useLabStore((s) => s.projectName);
   const mode = useLabStore((s) => s.mode);
   const isSimulating = useLabStore((s) => s.isSimulating);
@@ -27,7 +29,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onBack, onSave }) => {
         : THEME.purple;
 
   return (
-    <View style={styles.bar}>
+    <View style={[styles.bar, isCompact && styles.barCompact]}>
       <View style={styles.left}>
         <Pressable
           accessibilityLabel="Back to Hub"
@@ -124,6 +126,10 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 10,
     zIndex: 30,
+  },
+  barCompact: {
+    height: 46,
+    paddingHorizontal: 10,
   },
   left: {
     flexDirection: 'row',

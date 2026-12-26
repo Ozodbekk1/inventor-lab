@@ -1,6 +1,6 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
-import { ThreeEvent } from '@react-three/fiber';
+import { ThreeEvent, useFrame } from '@react-three/fiber';
 import { Wire } from '../core/circuit/types';
 import { Vec3 } from '../core/components/types';
 
@@ -10,16 +10,21 @@ interface WireMeshProps {
   toPos: Vec3;
   isSelected: boolean;
   energizedVoltageV?: number;
+  toVoltageV?: number;
+  currentMagnitudeA?: number;
   isSimulating: boolean;
   onSelect: (wireId: string) => void;
   onInspect: (wireId: string) => void;
 }
+
+const PARTICLE_COUNT = 4;
 
 /**
  * 1:1 realistic male-to-male DuPont jumper wire:
  * - Matte black square DuPont plastic housings seated vertically at both endpoints
  * - Gleaming gold-plated pin tips entering the sockets
  * - Smooth silicone-insulated flexible cable curving naturally out of each DuPont boot
+ * - Animated glowing current-flow particles moving along energized wires proportional to current
  */
 export const WireMesh: React.FC<WireMeshProps> = ({
   wire,
@@ -27,11 +32,16 @@ export const WireMesh: React.FC<WireMeshProps> = ({
   toPos,
   isSelected,
   energizedVoltageV,
+  toVoltageV,
+  currentMagnitudeA = 0,
   isSimulating,
   onSelect,
   onInspect,
 }) => {
-  const geometry = useMemo(() => {
+  const particleGroupRef = useRef<THREE.Group>(null);
+  const progressRef = useRef<number>(0);
+
+  const { geometry, curve } = useMemo(() => {
     const start = new THREE.Vector3(fromPos.x, fromPos.y + 0.24, fromPos.z);
     const end = new THREE.Vector3(toPos.x, toPos.y + 0.24, toPos.z);
     const dist = start.distanceTo(end);
@@ -53,8 +63,9 @@ export const WireMesh: React.FC<WireMeshProps> = ({
       toPos.z - (toPos.z - fromPos.z) * 0.08,
     );
 
-    const curve = new THREE.CatmullRomCurve3([start, exitStart, mid, exitEnd, end]);
-    return new THREE.TubeGeometry(curve, 28, isSelected ? 0.075 : 0.052, 10, false);
+    const wireCurve = new THREE.CatmullRomCurve3([start, exitStart, mid, exitEnd, end]);
+    const tubeGeo = new THREE.TubeGeometry(wireCurve, 28, isSelected ? 0.075 : 0.052, 10, false);
+    return { geometry: tubeGeo, curve: wireCurve };
   }, [fromPos.x, fromPos.y, fromPos.z, toPos.x, toPos.y, toPos.z, isSelected]);
 
   useEffect(() => {
@@ -63,8 +74,27 @@ export const WireMesh: React.FC<WireMeshProps> = ({
     };
   }, [geometry]);
 
-  const isEnergized = isSimulating && Math.abs(energizedVoltageV ?? 0) > 0.25;
+  const vFrom = energizedVoltageV ?? 0;
+  const vTo = toVoltageV ?? vFrom;
+  const isEnergized = isSimulating && Math.abs(vFrom) > 0.25;
+  const showCurrentParticles = isSimulating && (currentMagnitudeA > 0.0015 || Math.abs(vFrom) > 0.4);
+  const flowSpeed = Math.min(1.4, Math.max(0.18, 0.16 + currentMagnitudeA * 6.5));
+  const flowDirection = vFrom >= vTo ? 1 : -1;
   const displayColor = isSelected ? '#38BDF8' : wire.color;
+
+  useFrame((_, delta) => {
+    if (!showCurrentParticles || !particleGroupRef.current) return;
+    const dt = Math.min(delta, 0.05);
+    progressRef.current = (progressRef.current + dt * flowSpeed * flowDirection + 1) % 1;
+    const children = particleGroupRef.current.children;
+    for (let i = 0; i < children.length; i++) {
+      const mesh = children[i];
+      if (!mesh) continue;
+      const t = (progressRef.current + i / PARTICLE_COUNT) % 1;
+      const pt = curve.getPointAt(t);
+      mesh.position.copy(pt);
+    }
+  });
 
   const renderDuPontConnector = (pos: Vec3) => (
     <group position={[pos.x, pos.y, pos.z]}>
@@ -90,6 +120,8 @@ export const WireMesh: React.FC<WireMeshProps> = ({
     </group>
   );
 
+  const particleColor = currentMagnitudeA > 0.03 ? '#FDE047' : '#38BDF8';
+
   return (
     <group>
       <mesh
@@ -111,6 +143,18 @@ export const WireMesh: React.FC<WireMeshProps> = ({
           metalness={0.08}
         />
       </mesh>
+
+      {/* Live animated current-flow electron particles along energized wires */}
+      {showCurrentParticles && (
+        <group ref={particleGroupRef}>
+          {Array.from({ length: PARTICLE_COUNT }, (_, idx) => (
+            <mesh key={idx}>
+              <sphereGeometry args={[0.088, 10, 8]} />
+              <meshBasicMaterial color={particleColor} transparent opacity={0.92} />
+            </mesh>
+          ))}
+        </group>
+      )}
 
       {renderDuPontConnector(fromPos)}
       {renderDuPontConnector(toPos)}

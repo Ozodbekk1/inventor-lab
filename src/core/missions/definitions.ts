@@ -1,8 +1,10 @@
 import { Wire } from '../circuit/types';
 import { PlacedComponent } from '../components/types';
+import { EXTRA_MISSIONS } from './extraMissions';
+import { EXTRA_TEMPLATES } from './extraTemplates';
 import { MissionDefinition, MissionObjectiveResult } from './types';
 
-export const MISSIONS: MissionDefinition[] = [
+const CORE_MISSIONS: MissionDefinition[] = [
   {
     id: 'mission-first-led',
     mode: 'learn',
@@ -671,6 +673,8 @@ export const MISSIONS: MissionDefinition[] = [
   },
 ];
 
+export const MISSIONS: MissionDefinition[] = [...CORE_MISSIONS, ...EXTRA_MISSIONS];
+
 export function getMissionById(id: string): MissionDefinition | undefined {
   return MISSIONS.find((m) => m.id === id);
 }
@@ -688,7 +692,7 @@ export interface ProjectTemplate {
   wires: Wire[];
 }
 
-export const STARTER_TEMPLATES: ProjectTemplate[] = [
+const CORE_STARTER_TEMPLATES: ProjectTemplate[] = [
   {
     id: 'tpl-working-led-demo',
     name: 'Working Arduino + Breadboard LED',
@@ -820,6 +824,69 @@ export const STARTER_TEMPLATES: ProjectTemplate[] = [
     ],
   },
   {
+    id: 'tpl-robot-car-arduino',
+    name: '2WD Robot Car + Arduino UNO',
+    description:
+      'Clean 4-wire robotics starter: Arduino UNO 5V, GND, D13, and D12 wired straight to the 2WD Robot Car L298N driver. Toggle D13/D12 to steer!',
+    tags: ['Robotics', 'Arduino', 'Starter'],
+    components: [
+      { id: 'rc-ard', type: 'arduino_uno', label: 'Arduino UNO', position: { x: -3.5, y: 0, z: 0 }, rotationY: 0, properties: { powered: true, d13High: true, d12High: true } },
+      { id: 'rc-car', type: 'robot_chassis', label: '2WD Robot Car', position: { x: 2.5, y: 0, z: 0 }, rotationY: 0, properties: {} },
+    ],
+    wires: [
+      { id: 'wrc-1', from: { componentId: 'rc-ard', pinId: '5v' }, to: { componentId: 'rc-car', pinId: 'vcc' }, color: '#EF4444' },
+      { id: 'wrc-2', from: { componentId: 'rc-ard', pinId: 'gnd1' }, to: { componentId: 'rc-car', pinId: 'gnd' }, color: '#1E293B' },
+      { id: 'wrc-3', from: { componentId: 'rc-ard', pinId: 'd13' }, to: { componentId: 'rc-car', pinId: 'l_in' }, color: '#3B82F6' },
+      { id: 'wrc-4', from: { componentId: 'rc-ard', pinId: 'd12' }, to: { componentId: 'rc-car', pinId: 'r_in' }, color: '#10B981' },
+    ],
+  },
+  {
+    id: 'tpl-motion-alarm',
+    name: 'PIR Motion Alarm (Buzzer + LED)',
+    description:
+      'Smart-home security circuit: HC-SR501 PIR Motion Sensor triggers an audible Piezo Buzzer and warning Red LED whenever motion is detected.',
+    tags: ['Smart Home', 'PIR', 'Buzzer'],
+    components: [
+      { id: 'ma-ard', type: 'arduino_uno', label: 'Arduino UNO', position: { x: -4.5, y: 0, z: 0 }, rotationY: 0, properties: { powered: true, d13High: true, d12High: false } },
+      { id: 'ma-pir', type: 'sensor_pir', label: 'PIR Motion', position: { x: -0.5, y: 0, z: -1.8 }, rotationY: 0, properties: { motionDetected: true } },
+      { id: 'ma-buz', type: 'buzzer', label: 'Piezo Buzzer', position: { x: 3.0, y: 0, z: -1.5 }, rotationY: 0, properties: {} },
+      { id: 'ma-res', type: 'resistor', label: 'Resistor 220Ω', position: { x: 1.5, y: 0, z: 1.8 }, rotationY: 0, properties: { resistanceOhms: 220 } },
+      { id: 'ma-led', type: 'led', label: 'Alarm LED', position: { x: 4.5, y: 0, z: 1.8 }, rotationY: 0, properties: { color: 'red' } },
+    ],
+    wires: [
+      { id: 'wma-1', from: { componentId: 'ma-ard', pinId: '5v' }, to: { componentId: 'ma-pir', pinId: 'vcc' }, color: '#EF4444' },
+      { id: 'wma-2', from: { componentId: 'ma-ard', pinId: 'gnd1' }, to: { componentId: 'ma-pir', pinId: 'gnd' }, color: '#1E293B' },
+      { id: 'wma-3', from: { componentId: 'ma-pir', pinId: 'out' }, to: { componentId: 'ma-buz', pinId: 'pos' }, color: '#F59E0B' },
+      { id: 'wma-4', from: { componentId: 'ma-buz', pinId: 'neg' }, to: { componentId: 'ma-ard', pinId: 'gnd2' }, color: '#1E293B' },
+      { id: 'wma-5', from: { componentId: 'ma-pir', pinId: 'out' }, to: { componentId: 'ma-res', pinId: 'a' }, color: '#EF4444' },
+      { id: 'wma-6', from: { componentId: 'ma-res', pinId: 'b' }, to: { componentId: 'ma-led', pinId: 'anode' }, color: '#F59E0B' },
+      { id: 'wma-7', from: { componentId: 'ma-led', pinId: 'cathode' }, to: { componentId: 'ma-ard', pinId: 'gnd1' }, color: '#1E293B' },
+    ],
+  },
+  {
+    id: 'tpl-smart-fan',
+    name: 'Smart Cooling Fan (DHT22)',
+    description:
+      'Climate automation: DHT22 Temp & Humidity Sensor drives a 5V Relay when temperature ≥ 30 °C, switching a 9V battery to spin the 7-blade Cooling Fan.',
+    tags: ['Smart Home', 'DHT22', 'Fan', 'Relay'],
+    components: [
+      { id: 'sf-ard', type: 'arduino_uno', label: 'Arduino UNO', position: { x: -4.8, y: 0, z: -1.8 }, rotationY: 0, properties: { powered: true, d13High: true, d12High: false } },
+      { id: 'sf-dht', type: 'sensor_temp_humidity', label: 'DHT22 Sensor', position: { x: -0.8, y: 0, z: -1.8 }, rotationY: 0, properties: { tempC: 34, humidityPct: 50 } },
+      { id: 'sf-rel', type: 'relay_module', label: '5V Relay', position: { x: 2.5, y: 0, z: -1.8 }, rotationY: 0, properties: {} },
+      { id: 'sf-bat', type: 'battery_9v', label: '9V Fan Pack', position: { x: -1.2, y: 0, z: 2.4 }, rotationY: 0, properties: { voltage: 9 } },
+      { id: 'sf-fan', type: 'cooling_fan', label: 'Cooling Fan', position: { x: 3.4, y: 0, z: 2.0 }, rotationY: 0, properties: {} },
+    ],
+    wires: [
+      { id: 'wsf-1', from: { componentId: 'sf-ard', pinId: '5v' }, to: { componentId: 'sf-dht', pinId: 'vcc' }, color: '#EF4444' },
+      { id: 'wsf-2', from: { componentId: 'sf-ard', pinId: 'gnd1' }, to: { componentId: 'sf-dht', pinId: 'gnd' }, color: '#1E293B' },
+      { id: 'wsf-3', from: { componentId: 'sf-dht', pinId: 'out' }, to: { componentId: 'sf-rel', pinId: 'coil_pos' }, color: '#10B981' },
+      { id: 'wsf-4', from: { componentId: 'sf-dht', pinId: 'gnd' }, to: { componentId: 'sf-rel', pinId: 'coil_neg' }, color: '#1E293B' },
+      { id: 'wsf-5', from: { componentId: 'sf-bat', pinId: 'pos' }, to: { componentId: 'sf-rel', pinId: 'com' }, color: '#F59E0B' },
+      { id: 'wsf-6', from: { componentId: 'sf-rel', pinId: 'no' }, to: { componentId: 'sf-fan', pinId: 'pos' }, color: '#06B6D4' },
+      { id: 'wsf-7', from: { componentId: 'sf-fan', pinId: 'neg' }, to: { componentId: 'sf-bat', pinId: 'neg' }, color: '#1E293B' },
+    ],
+  },
+  {
     id: 'tpl-empty-bench',
     name: 'Blank Engineering Bench',
     description: 'Start from an empty 3D workbench in Invent Mode with all 26 components.',
@@ -827,4 +894,9 @@ export const STARTER_TEMPLATES: ProjectTemplate[] = [
     components: [],
     wires: [],
   },
+];
+
+export const STARTER_TEMPLATES: ProjectTemplate[] = [
+  ...CORE_STARTER_TEMPLATES,
+  ...EXTRA_TEMPLATES,
 ];

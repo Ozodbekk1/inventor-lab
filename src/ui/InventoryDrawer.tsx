@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { COMPONENT_LIST } from '../core/components/catalog';
 import { ComponentCategory, ComponentType } from '../core/components/types';
@@ -132,6 +132,8 @@ export const InventoryDrawer: React.FC<InventoryDrawerProps> = ({
   visible,
   onClose,
 }) => {
+  const { height } = useWindowDimensions();
+  const isCompact = height < 520;
   const [category, setCategory] = useState<'all' | ComponentCategory>('all');
   const addComponent = useLabStore((s) => s.addComponent);
 
@@ -148,7 +150,7 @@ export const InventoryDrawer: React.FC<InventoryDrawerProps> = ({
   };
 
   return (
-    <View style={styles.drawer}>
+    <View style={[styles.drawer, isCompact && styles.drawerCompact]}>
       <View style={styles.header}>
         <View style={styles.headerLeft}>
           <Ionicons name="hardware-chip-outline" size={16} color={THEME.primary} />
@@ -348,6 +350,11 @@ const styles = StyleSheet.create({
     borderColor: THEME.borderStrong,
     padding: 14,
     zIndex: 28,
+  },
+  drawerCompact: {
+    bottom: 54,
+    padding: 10,
+    borderRadius: 15,
   },
   header: {
     flexDirection: 'row',

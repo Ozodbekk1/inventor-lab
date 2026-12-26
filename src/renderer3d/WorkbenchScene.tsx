@@ -1,4 +1,4 @@
-import React, { useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
 import { pinKey } from '../core/circuit/types';
@@ -6,6 +6,7 @@ import { useLabStore } from '../store/useLabStore';
 import { CameraOrbitState, CameraRig, clampCameraState } from './CameraRig';
 import { ComponentMesh } from './meshes/ComponentMesh';
 import { getPinWorldPosition } from './pinWorldPosition';
+import { createEsdMatTexture } from './textures';
 import { WireMesh } from './WireMesh';
 
 export type CameraGestureMode = 'orbit' | 'pan';
@@ -33,7 +34,10 @@ export const WorkbenchScene: React.FC<WorkbenchSceneProps> = ({
   const selectedComponentId = useLabStore((s) => s.selectedComponentId);
   const selectedWireId = useLabStore((s) => s.selectedWireId);
   const activeTool = useLabStore((s) => s.activeTool);
+  const showLabels = useLabStore((s) => s.showLabels);
   const pendingWireStart = useLabStore((s) => s.pendingWireStart);
+  const multimeterProbeA = useLabStore((s) => s.multimeterProbeA);
+  const multimeterProbeB = useLabStore((s) => s.multimeterProbeB);
   const isSimulating = useLabStore((s) => s.isSimulating);
   const simulationResult = useLabStore((s) => s.simulationResult);
 
@@ -214,36 +218,43 @@ export const WorkbenchScene: React.FC<WorkbenchSceneProps> = ({
 
   const gridMajorColor = useMemo(() => new THREE.Color('#1E3A5F'), []);
   const gridMinorColor = useMemo(() => new THREE.Color('#16263E'), []);
+  const esdMatTex = useMemo(() => createEsdMatTexture(), []);
+  useEffect(() => () => esdMatTex.dispose(), [esdMatTex]);
 
   return (
     <>
-      <color attach="background" args={['#080D18']} />
-      <fog attach="fog" args={['#080D18', 26, 52]} />
+      <color attach="background" args={['#0B0F17']} />
+      <fog attach="fog" args={['#0B0F17', 28, 56]} />
 
       <CameraRig cameraStateRef={cameraStateRef} />
 
-      {/* Crisp 4-light maker studio rig for realistic copper, steel, PCB & epoxy reflections */}
-      <hemisphereLight args={['#E2E8F0', '#0F172A', 1.05]} />
-      <directionalLight position={[10, 16, 11]} intensity={1.5} color="#FFFBEB" />
-      <directionalLight position={[-11, 10, -9]} intensity={0.65} color="#38BDF8" />
-      <directionalLight position={[0, 6, -12]} intensity={0.35} color="#E2E8F0" />
+      {/* Crisp 5-light maker studio rig for realistic metallic PCB, brushed steel & LED epoxy reflections */}
+      <hemisphereLight args={['#F1F5F9', '#0B1220', 1.15]} />
+      <directionalLight position={[10, 16, 11]} intensity={1.75} color="#FFFBEB" />
+      <directionalLight position={[-12, 11, -8]} intensity={0.78} color="#38BDF8" />
+      <directionalLight position={[0, 7, -14]} intensity={0.48} color="#E2E8F0" />
+      <directionalLight position={[0, 4, 14]} intensity={0.32} color="#CBD5E1" />
 
       {/* Outer dark studio tabletop */}
       <mesh position={[0, -0.34, 0]}>
         <boxGeometry args={[24, 0.3, 18]} />
-        <meshStandardMaterial color="#0A101D" roughness={0.9} metalness={0.05} />
+        <meshStandardMaterial color="#0D131F" roughness={0.88} metalness={0.05} />
       </mesh>
 
       {/* Anodized brushed-aluminum bench bezel */}
       <mesh position={[0, -0.15, 0]}>
         <boxGeometry args={[17.6, 0.24, 13.1]} />
-        <meshStandardMaterial color="#334155" roughness={0.36} metalness={0.72} />
+        <meshStandardMaterial color="#334155" roughness={0.34} metalness={0.76} />
       </mesh>
 
-      {/* Authentic deep-blue-slate ESD silicone soldering mat */}
+      {/* Authentic deep-blue-slate ESD silicone soldering mat with micro-grain & ruler texture */}
       <mesh position={[0, -0.09, 0]}>
         <boxGeometry args={[17.0, 0.18, 12.5]} />
-        <meshStandardMaterial color="#0F1C2E" roughness={0.78} metalness={0.06} />
+        <meshStandardMaterial color="#0F1C2E" roughness={0.8} metalness={0.05} />
+      </mesh>
+      <mesh position={[0, 0.002, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[16.85, 12.35]} />
+        <meshStandardMaterial map={esdMatTex} roughness={0.76} metalness={0.04} />
       </mesh>
 
       {/* Molded silicone perimeter lip around ESD mat */}
@@ -301,7 +312,11 @@ export const WorkbenchScene: React.FC<WorkbenchSceneProps> = ({
           component={comp}
           isSelected={selectedComponentId === comp.id}
           isWireMode={activeTool === 'wire'}
+          isMeasureMode={activeTool === 'measure'}
+          showLabels={showLabels}
           pendingWireStart={pendingWireStart}
+          multimeterProbeA={multimeterProbeA}
+          multimeterProbeB={multimeterProbeB}
           isSimulating={isSimulating}
           simState={simulationResult?.components[comp.id]}
           onSelect={handleComponentTap}
@@ -313,7 +328,7 @@ export const WorkbenchScene: React.FC<WorkbenchSceneProps> = ({
         />
       ))}
 
-      {/* Interactive 3D DuPont Jumper Wires */}
+      {/* Interactive 3D DuPont Jumper Wires with animated current-flow particles */}
       {wires.map((wire) => {
         const fromComp = componentMap.get(wire.from.componentId);
         const toComp = componentMap.get(wire.to.componentId);
@@ -323,6 +338,10 @@ export const WorkbenchScene: React.FC<WorkbenchSceneProps> = ({
         if (!fromPos || !toPos) return null;
 
         const voltage = simulationResult?.pinVoltages[pinKey(wire.from)];
+        const toVoltage = simulationResult?.pinVoltages[pinKey(wire.to)];
+        const fromCurrent = simulationResult?.components[wire.from.componentId]?.currentA ?? 0;
+        const toCurrent = simulationResult?.components[wire.to.componentId]?.currentA ?? 0;
+        const currentMagnitudeA = Math.max(fromCurrent, toCurrent);
 
         return (
           <WireMesh
@@ -332,6 +351,8 @@ export const WorkbenchScene: React.FC<WorkbenchSceneProps> = ({
             toPos={toPos}
             isSelected={selectedWireId === wire.id}
             energizedVoltageV={voltage}
+            toVoltageV={toVoltage}
+            currentMagnitudeA={currentMagnitudeA}
             isSimulating={isSimulating}
             onSelect={handleWireTap}
             onInspect={inspectWire}

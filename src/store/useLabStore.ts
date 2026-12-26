@@ -19,7 +19,7 @@ import { GameMode, MissionValidationResult } from '../core/missions/types';
 import { defaultSimulationEngine } from '../core/simulation/engine';
 import { SimulationResult } from '../core/simulation/types';
 
-export type WorkspaceTool = 'select' | 'wire';
+export type WorkspaceTool = 'select' | 'wire' | 'measure';
 
 interface CircuitSnapshot {
   components: PlacedComponent[];
@@ -40,7 +40,12 @@ export interface LabState {
   activeTool: WorkspaceTool;
   pendingWireStart: PinRef | null;
   snapToGrid: boolean;
+  showLabels: boolean;
   gridSize: number;
+
+  multimeterOpen: boolean;
+  multimeterProbeA: PinRef | null;
+  multimeterProbeB: PinRef | null;
 
   isSimulating: boolean;
   simulationResult: SimulationResult | null;
@@ -62,6 +67,9 @@ export interface LabState {
   setProjectName: (name: string) => void;
   setActiveTool: (tool: WorkspaceTool) => void;
   toggleSnapToGrid: () => void;
+  toggleShowLabels: () => void;
+  toggleMultimeter: () => void;
+  clearMultimeterProbes: () => void;
   selectComponent: (id: string | null) => void;
   inspectComponent: (id: string) => void;
   selectWire: (id: string | null) => void;
@@ -176,7 +184,12 @@ export const useLabStore = create<LabState>((set, get) => ({
   activeTool: 'select',
   pendingWireStart: null,
   snapToGrid: true,
+  showLabels: true,
   gridSize: 0.5,
+
+  multimeterOpen: false,
+  multimeterProbeA: null,
+  multimeterProbeB: null,
 
   isSimulating: false,
   simulationResult: null,
@@ -271,6 +284,24 @@ export const useLabStore = create<LabState>((set, get) => ({
     }),
 
   toggleSnapToGrid: () => set((s) => ({ snapToGrid: !s.snapToGrid })),
+
+  toggleShowLabels: () => set((s) => ({ showLabels: !s.showLabels })),
+
+  toggleMultimeter: () =>
+    set((s) => {
+      const opening = !s.multimeterOpen;
+      return {
+        multimeterOpen: opening,
+        activeTool: opening ? 'measure' : s.activeTool === 'measure' ? 'select' : s.activeTool,
+        pendingWireStart: null,
+        toastMessage: opening
+          ? { text: 'Multimeter ready — tap any 2 pins to measure V / mA / Ω', tone: 'info' }
+          : s.toastMessage,
+      };
+    }),
+
+  clearMultimeterProbes: () =>
+    set({ multimeterProbeA: null, multimeterProbeB: null }),
 
   selectComponent: (id) =>
     set((state) => ({
@@ -467,6 +498,35 @@ export const useLabStore = create<LabState>((set, get) => ({
 
   handlePinPress: (ref) => {
     const state = get();
+    // Multimeter probe mode: tap 1st pin = Red Probe (A), 2nd pin = Black Probe (B)
+    if (state.activeTool === 'measure') {
+      const comp = state.components.find((c) => c.id === ref.componentId);
+      const pin = comp
+        ? getComponentDefinition(comp.type).pins.find((p) => p.id === ref.pinId)
+        : undefined;
+      if (!state.multimeterProbeA || state.multimeterProbeB) {
+        set({
+          multimeterOpen: true,
+          multimeterProbeA: ref,
+          multimeterProbeB: null,
+          toastMessage: {
+            text: `Red Probe (A): ${comp?.label ?? 'Part'} (${pin?.label ?? ref.pinId}) — tap 2nd pin`,
+            tone: 'info',
+          },
+        });
+      } else {
+        set({
+          multimeterOpen: true,
+          multimeterProbeB: ref,
+          toastMessage: {
+            text: `Black Probe (B): ${comp?.label ?? 'Part'} (${pin?.label ?? ref.pinId})`,
+            tone: 'success',
+          },
+        });
+      }
+      return;
+    }
+
     // Always allow quick pin-to-pin wiring if user taps pins in wire mode,
     // or start wiring automatically if user taps a pin directly!
     if (!state.pendingWireStart) {

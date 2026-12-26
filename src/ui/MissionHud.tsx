@@ -154,10 +154,11 @@ export const MissionHud: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     position: 'absolute',
-    left: 80,
-    top: 12,
-    width: 308,
-    maxWidth: '56%',
+    left: 72,
+    top: 10,
+    width: 300,
+    maxWidth: '52%',
+    maxHeight: '78%',
     backgroundColor: THEME.surfaceGlass,
     borderRadius: 16,
     borderWidth: 1,

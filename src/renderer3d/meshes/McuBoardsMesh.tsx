@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo } from 'react';
 import { ComponentSimState } from '../../core/simulation/types';
+import { createRoundedPcbGeometry } from '../geometryHelpers';
 import { createEsp32SilkscreenTexture } from '../silkscreenTexture';
 
 interface Esp32Props {
@@ -21,8 +22,20 @@ export const Esp32Mesh: React.FC<Esp32Props> = ({
   simState,
   isSimulating,
 }) => {
-  const silkTex = useMemo(() => createEsp32SilkscreenTexture(), []);
-  useEffect(() => () => silkTex.dispose(), [silkTex]);
+  const { silkTex, pcbGeo } = useMemo(
+    () => ({
+      silkTex: createEsp32SilkscreenTexture(),
+      pcbGeo: createRoundedPcbGeometry(3.9, 2.18, 0.14, 0.12, 0.018),
+    }),
+    [],
+  );
+  useEffect(
+    () => () => {
+      silkTex.dispose();
+      pcbGeo.dispose();
+    },
+    [silkTex, pcbGeo],
+  );
 
   const pwrOn = isSimulating && powered;
   const blueLedOn = isSimulating && powered && gpio2High;
@@ -35,10 +48,9 @@ export const Esp32Mesh: React.FC<Esp32Props> = ({
         <meshBasicMaterial color="#020617" transparent opacity={0.42} depthWrite={false} />
       </mesh>
 
-      {/* Matte black ESP32 DevKit PCB */}
-      <mesh position={[0, 0.14, 0]}>
-        <boxGeometry args={[3.9, 0.14, 2.18]} />
-        <meshStandardMaterial color={shorted ? '#7F1D1D' : '#111827'} roughness={0.42} />
+      {/* Matte black beveled ESP32 DevKit PCB */}
+      <mesh geometry={pcbGeo} position={[0, 0.14, 0]}>
+        <meshStandardMaterial color={shorted ? '#7F1D1D' : '#111827'} roughness={0.38} metalness={0.12} />
       </mesh>
 
       {/* Silkscreen pin labels */}
@@ -65,11 +77,17 @@ export const Esp32Mesh: React.FC<Esp32Props> = ({
         </mesh>
       ))}
 
-      {/* Micro-USB silver port on left edge */}
-      <mesh position={[-1.82, 0.27, 0]}>
-        <boxGeometry args={[0.42, 0.16, 0.56]} />
-        <meshStandardMaterial color="#E2E8F0" metalness={0.88} roughness={0.22} />
-      </mesh>
+      {/* Micro-USB silver port with dark recessed cavity on left edge */}
+      <group position={[-1.82, 0.27, 0]}>
+        <mesh>
+          <boxGeometry args={[0.42, 0.16, 0.56]} />
+          <meshStandardMaterial color="#E2E8F0" metalness={0.9} roughness={0.2} />
+        </mesh>
+        <mesh position={[-0.21, 0, 0]}>
+          <boxGeometry args={[0.02, 0.09, 0.42]} />
+          <meshStandardMaterial color="#090D16" roughness={0.9} />
+        </mesh>
+      </group>
 
       {/* EN and BOOT micro tactile buttons */}
       {[-0.45, 0.45].map((z, i) => (
@@ -85,15 +103,31 @@ export const Esp32Mesh: React.FC<Esp32Props> = ({
         </group>
       ))}
 
-      {/* Top & bottom black header rails */}
-      <mesh position={[-0.25, 0.31, -0.92]}>
-        <boxGeometry args={[2.8, 0.22, 0.22]} />
-        <meshStandardMaterial color="#090D16" roughness={0.6} />
-      </mesh>
-      <mesh position={[-0.25, 0.31, 0.92]}>
-        <boxGeometry args={[2.8, 0.22, 0.22]} />
-        <meshStandardMaterial color="#090D16" roughness={0.6} />
-      </mesh>
+      {/* Top & bottom black header rails with gold male pins */}
+      <group position={[-0.25, 0.31, -0.92]}>
+        <mesh>
+          <boxGeometry args={[2.8, 0.2, 0.22]} />
+          <meshStandardMaterial color="#090D16" roughness={0.6} />
+        </mesh>
+        {Array.from({ length: 12 }, (_, i) => -1.24 + i * 0.225).map((px, i) => (
+          <mesh key={i} position={[px, 0.14, 0]}>
+            <boxGeometry args={[0.036, 0.12, 0.036]} />
+            <meshStandardMaterial color="#F59E0B" metalness={0.92} roughness={0.18} />
+          </mesh>
+        ))}
+      </group>
+      <group position={[-0.25, 0.31, 0.92]}>
+        <mesh>
+          <boxGeometry args={[2.8, 0.2, 0.22]} />
+          <meshStandardMaterial color="#090D16" roughness={0.6} />
+        </mesh>
+        {Array.from({ length: 12 }, (_, i) => -1.24 + i * 0.225).map((px, i) => (
+          <mesh key={i} position={[px, 0.14, 0]}>
+            <boxGeometry args={[0.036, 0.12, 0.036]} />
+            <meshStandardMaterial color="#F59E0B" metalness={0.92} roughness={0.18} />
+          </mesh>
+        ))}
+      </group>
 
       {/* Red PWR LED & Blue GPIO2 onboard LED */}
       <mesh position={[-1.12, 0.24, 0.32]}>
@@ -136,6 +170,8 @@ export const RaspberryPiMesh: React.FC<RaspberryPiProps> = ({
 }) => {
   const pwrOn = isSimulating && powered;
   const shorted = isSimulating && simState?.shorted === true;
+  const pcbGeo = useMemo(() => createRoundedPcbGeometry(4.8, 3.18, 0.14, 0.14, 0.018), []);
+  useEffect(() => () => pcbGeo.dispose(), [pcbGeo]);
 
   return (
     <group>
@@ -144,23 +180,28 @@ export const RaspberryPiMesh: React.FC<RaspberryPiProps> = ({
         <meshBasicMaterial color="#020617" transparent opacity={0.44} depthWrite={false} />
       </mesh>
 
-      {/* Iconic emerald green Raspberry Pi PCB */}
-      <mesh position={[0, 0.14, 0]}>
-        <boxGeometry args={[4.8, 0.14, 3.18]} />
-        <meshStandardMaterial color={shorted ? '#991B1B' : '#15803D'} roughness={0.38} metalness={0.1} />
+      {/* Iconic emerald green beveled Raspberry Pi PCB */}
+      <mesh geometry={pcbGeo} position={[0, 0.14, 0]}>
+        <meshStandardMaterial color={shorted ? '#991B1B' : '#15803D'} roughness={0.35} metalness={0.12} />
       </mesh>
 
-      {/* 4 Gold mounting holes */}
+      {/* 4 Gold mounting rings with recessed dark through-holes */}
       {([
         [-2.1, -1.32],
         [-2.1, 1.32],
         [0.95, -1.32],
         [0.95, 1.32],
       ] as Array<[number, number]>).map(([hx, hz], idx) => (
-        <mesh key={idx} position={[hx, 0.215, hz]}>
-          <cylinderGeometry args={[0.14, 0.14, 0.02, 16]} />
-          <meshStandardMaterial color="#EAB308" metalness={0.88} roughness={0.22} />
-        </mesh>
+        <group key={idx} position={[hx, 0.215, hz]}>
+          <mesh>
+            <cylinderGeometry args={[0.14, 0.14, 0.02, 16]} />
+            <meshStandardMaterial color="#EAB308" metalness={0.9} roughness={0.2} />
+          </mesh>
+          <mesh position={[0, 0.006, 0]}>
+            <cylinderGeometry args={[0.08, 0.08, 0.025, 14]} />
+            <meshStandardMaterial color="#090D16" roughness={0.9} />
+          </mesh>
+        </group>
       ))}
 
       {/* Broadcom BCM2711 Metallic Heat Spreader SoC */}

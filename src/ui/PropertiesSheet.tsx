@@ -415,9 +415,9 @@ const styles = StyleSheet.create({
   sheet: {
     position: 'absolute',
     right: 12,
-    top: 12,
+    top: 10,
     width: 278,
-    maxHeight: '72%',
+    maxHeight: '78%',
     backgroundColor: THEME.surfaceGlass,
     borderRadius: 18,
     borderWidth: 1,
@@ -461,7 +461,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   scroll: {
-    maxHeight: 380,
+    flexShrink: 1,
   },
   scrollContent: {
     gap: 11,

@@ -214,6 +214,12 @@ export const EXTENDED_ELECTRONICS_CATALOG: Record<string, ComponentDefinition> =
     ],
     properties: [
       {
+        key: 'soundEnabled',
+        label: 'Audio Sound (Optional)',
+        control: 'boolean',
+        defaultValue: false,
+      },
+      {
         key: 'toneHz',
         label: 'Resonant Pitch',
         unit: 'Hz',

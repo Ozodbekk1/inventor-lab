@@ -284,6 +284,35 @@ export class DcMnaSolver implements ISimulationSolver {
           break;
         }
 
+        case 'battery_4xaa': {
+          const pos = getNetIdx(comp.id, 'pos');
+          const neg = getNetIdx(comp.id, 'neg');
+          const v = Number(comp.properties.voltage ?? 6);
+          if (pos >= 0 && neg >= 0) {
+            sources.push({ posNet: pos, negNet: neg, voltage: v, seriesResistance: 0.4, componentId: comp.id, tag: 'pack' });
+          }
+          break;
+        }
+
+        case 'diode_1n4007': {
+          const anode = getNetIdx(comp.id, 'anode');
+          const cathode = getNetIdx(comp.id, 'cathode');
+          if (anode >= 0 && cathode >= 0) {
+            diodes.push({ anodeNet: anode, cathodeNet: cathode, vf: 0.7, rd: 2.0, componentId: comp.id, conducting: false });
+          }
+          break;
+        }
+
+        case 'transistor_npn': {
+          const c = getNetIdx(comp.id, 'c');
+          const e = getNetIdx(comp.id, 'e');
+          const on = comp.properties.enabled !== false;
+          if (c >= 0 && e >= 0) {
+            resistors.push({ netA: c, netB: e, resistance: on ? 1.5 : R_OPEN_SWITCH, componentId: comp.id });
+          }
+          break;
+        }
+
         case 'capacitor': {
           const pos = getNetIdx(comp.id, 'pos');
           const neg = getNetIdx(comp.id, 'neg');

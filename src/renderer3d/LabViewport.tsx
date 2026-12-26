@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   GestureResponderEvent,
+  PanResponder,
   Platform,
   Pressable,
   StyleSheet,
@@ -17,34 +18,91 @@ import {
 import { LabCanvas } from './LabCanvas';
 import { CameraGestureMode, WorkbenchScene } from './WorkbenchScene';
 
-interface PinchSnapshot {
+interface TouchLike {
+  identifier?: number | string;
+  pageX: number;
+  pageY: number;
+}
+
+interface TouchPairMetrics {
+  id0: number | string;
+  id1: number | string;
   distance: number;
   midX: number;
   midY: number;
+  angle: number;
 }
 
-function getTouchPairMetrics(
-  t0: { pageX: number; pageY: number },
-  t1: { pageX: number; pageY: number },
-): PinchSnapshot {
+function getTouchPairMetrics(t0: TouchLike, t1: TouchLike): TouchPairMetrics {
   const dx = t1.pageX - t0.pageX;
   const dy = t1.pageY - t0.pageY;
   return {
-    distance: Math.max(12, Math.hypot(dx, dy)),
+    id0: t0.identifier ?? 0,
+    id1: t1.identifier ?? 1,
+    distance: Math.max(20, Math.hypot(dx, dy)),
     midX: (t0.pageX + t1.pageX) / 2,
     midY: (t0.pageY + t1.pageY) / 2,
+    angle: Math.atan2(dy, dx),
   };
+}
+
+/**
+ * Matches the same two finger identifiers if available so array reordering
+ * on Android/iOS never flips the angle or jumps the midpoint.
+ */
+function pickTrackedPair(
+  touches: ArrayLike<TouchLike>,
+  prev: TouchPairMetrics | null,
+): TouchPairMetrics | null {
+  if (touches.length < 2) return null;
+  if (prev) {
+    let f0: TouchLike | null = null;
+    let f1: TouchLike | null = null;
+    for (let i = 0; i < touches.length; i++) {
+      const t = touches[i]!;
+      if (t.identifier === prev.id0) f0 = t;
+      else if (t.identifier === prev.id1) f1 = t;
+    }
+    if (f0 && f1) return getTouchPairMetrics(f0, f1);
+  }
+  return getTouchPairMetrics(touches[0]!, touches[1]!);
+}
+
+/**
+ * Wraps angle difference into [-PI, PI] so twist rotation never jumps across ±180°.
+ */
+function normalizeAngleDelta(delta: number): number {
+  let d = delta;
+  while (d > Math.PI) d -= Math.PI * 2;
+  while (d < -Math.PI) d += Math.PI * 2;
+  return d;
 }
 
 export const LabViewport: React.FC = () => {
   const cameraStateRef = useRef<CameraOrbitState>({ ...DEFAULT_CAMERA_STATE });
   const isMultiTouchRef = useRef<boolean>(false);
-  const pinchRef = useRef<PinchSnapshot | null>(null);
+  const pinchRef = useRef<TouchPairMetrics | null>(null);
+  const cooldownTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const containerRef = useRef<React.ComponentRef<typeof View> | null>(null);
 
   const [gestureMode, setGestureMode] = useState<CameraGestureMode>('orbit');
   const [viewPreset, setViewPreset] = useState<'3d' | 'top'>('3d');
   const [showGestureHint, setShowGestureHint] = useState(true);
+
+  const endMultiTouch = useCallback(() => {
+    pinchRef.current = null;
+    if (cooldownTimerRef.current) clearTimeout(cooldownTimerRef.current);
+    // Prevent a stray 1-finger drag jump right after lifting one of two fingers
+    cooldownTimerRef.current = setTimeout(() => {
+      isMultiTouchRef.current = false;
+    }, 90);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (cooldownTimerRef.current) clearTimeout(cooldownTimerRef.current);
+    };
+  }, []);
 
   const zoomBy = useCallback((deltaRadius: number) => {
     const cam = cameraStateRef.current;
@@ -52,20 +110,34 @@ export const LabViewport: React.FC = () => {
     clampCameraState(cam);
   }, []);
 
-  const applyPinchStep = useCallback((next: PinchSnapshot) => {
+  /**
+   * Google Maps / Apple Maps-style simultaneous 2-finger gesture:
+   *  - Pinch in/out  -> Smooth zoom
+   *  - Drag together -> Screen-aligned pan across the ESD workbench
+   *  - Twist fingers -> Rotate workbench azimuth (theta)
+   */
+  const applyPinchStep = useCallback((next: TouchPairMetrics) => {
     const prev = pinchRef.current;
     pinchRef.current = next;
-    if (!prev) return;
+    if (!prev || prev.id0 !== next.id0 || prev.id1 !== next.id1) return;
 
     const cam = cameraStateRef.current;
-    // 2-finger pinch-to-zoom: spreading fingers zooms in (smaller radius), squeezing zooms out
-    const scaleRatio = prev.distance / next.distance;
-    cam.radius *= scaleRatio;
 
-    // Simultaneous 2-finger pan across the workbench plane
-    const dx = next.midX - prev.midX;
-    const dy = next.midY - prev.midY;
-    const panScale = cam.radius * 0.0019;
+    // 1. Smooth pinch-to-zoom (clamp extreme single-frame jumps)
+    const rawRatio = prev.distance / next.distance;
+    const safeRatio = Math.max(0.75, Math.min(1.33, rawRatio));
+    cam.radius *= Math.pow(safeRatio, 1.05);
+
+    // 2. Intentional 2-finger twist-to-rotate with small deadzone so plain pinching never wobbles
+    const angleDelta = normalizeAngleDelta(next.angle - prev.angle);
+    if (Math.abs(angleDelta) > 0.012 && Math.abs(angleDelta) < 0.35) {
+      cam.theta += angleDelta;
+    }
+
+    // 3. Screen-aligned two-finger pan along the XZ workbench plane (clamp jitter spikes)
+    const dx = Math.max(-80, Math.min(80, next.midX - prev.midX));
+    const dy = Math.max(-80, Math.min(80, next.midY - prev.midY));
+    const panScale = cam.radius * 0.0021;
     const cosT = Math.cos(cam.theta);
     const sinT = Math.sin(cam.theta);
     cam.targetX -= (dx * cosT + dy * sinT) * panScale;
@@ -74,79 +146,98 @@ export const LabViewport: React.FC = () => {
     clampCameraState(cam);
   }, []);
 
-  // Native React Native multi-touch handlers (iOS & Android 2-finger pinch zoom + 2-finger pan)
-  const handleTouchStart = useCallback((e: GestureResponderEvent) => {
-    const touches = e.nativeEvent.touches;
-    if (touches && touches.length >= 2) {
-      isMultiTouchRef.current = true;
-      pinchRef.current = getTouchPairMetrics(touches[0]!, touches[1]!);
-    }
-  }, []);
-
-  const handleTouchMove = useCallback(
-    (e: GestureResponderEvent) => {
-      const touches = e.nativeEvent.touches;
-      if (touches && touches.length >= 2) {
-        isMultiTouchRef.current = true;
-        const metrics = getTouchPairMetrics(touches[0]!, touches[1]!);
-        applyPinchStep(metrics);
-      }
-    },
-    [applyPinchStep],
+  /**
+   * Native PanResponder that CAPTURES any 2-finger gesture BEFORE the GLView/R3F
+   * canvas can swallow it — making pinch-zoom, pan, and twist work reliably
+   * everywhere on iOS and Android (even when fingers start on top of a component!).
+   */
+  const multiTouchResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponderCapture: (e) => {
+          const touches = e.nativeEvent.touches;
+          if (touches && touches.length >= 2) {
+            isMultiTouchRef.current = true;
+            pinchRef.current = pickTrackedPair(touches, null);
+            return true;
+          }
+          return false;
+        },
+        onMoveShouldSetPanResponderCapture: (e) => {
+          const touches = e.nativeEvent.touches;
+          if (touches && touches.length >= 2) {
+            isMultiTouchRef.current = true;
+            if (!pinchRef.current) {
+              pinchRef.current = pickTrackedPair(touches, null);
+            }
+            return true;
+          }
+          return false;
+        },
+        onPanResponderGrant: (e) => {
+          const touches = e.nativeEvent.touches;
+          if (touches && touches.length >= 2) {
+            isMultiTouchRef.current = true;
+            pinchRef.current = pickTrackedPair(touches, null);
+          }
+        },
+        onPanResponderMove: (e) => {
+          const touches = e.nativeEvent.touches;
+          if (touches && touches.length >= 2) {
+            isMultiTouchRef.current = true;
+            const pair = pickTrackedPair(touches, pinchRef.current);
+            if (pair) applyPinchStep(pair);
+          }
+        },
+        onPanResponderRelease: () => endMultiTouch(),
+        onPanResponderTerminate: () => endMultiTouch(),
+        onPanResponderTerminationRequest: () => false,
+      }),
+    [applyPinchStep, endMultiTouch],
   );
 
-  const handleTouchEnd = useCallback((e: GestureResponderEvent) => {
-    const touches = e.nativeEvent.touches;
-    if (!touches || touches.length < 2) {
-      pinchRef.current = null;
-      // Short cooldown prevents stray 1-finger jump right after lifting one of two fingers
-      setTimeout(() => {
-        isMultiTouchRef.current = false;
-      }, 60);
+  const handleWebStart = useCallback((ev: TouchEvent) => {
+    if (ev.touches.length >= 2) {
+      ev.preventDefault();
+      isMultiTouchRef.current = true;
+      pinchRef.current = pickTrackedPair(ev.touches, null);
     }
   }, []);
 
-  // Web DOM touch & trackpad pinch-zoom listeners (non-passive so browser page-zoom never hijacks canvas)
+  // Keep unused handlers removed on native so PanResponder NEVER double-fires with onTouchMove
+  const _unusedNativeCheck = useCallback((_e: GestureResponderEvent) => {}, []);
+  void _unusedNativeCheck;
+
+  // Web DOM touch & trackpad pinch-zoom listeners (non-passive so browser zoom never hijacks canvas)
   useEffect(() => {
     if (Platform.OS !== 'web') return;
     const node = containerRef.current as unknown as HTMLElement | null;
     if (!node || typeof node.addEventListener !== 'function') return;
 
-    const onWebTouchStart = (ev: TouchEvent) => {
-      if (ev.touches.length >= 2) {
-        ev.preventDefault();
-        isMultiTouchRef.current = true;
-        pinchRef.current = getTouchPairMetrics(ev.touches[0]!, ev.touches[1]!);
-      }
-    };
-
     const onWebTouchMove = (ev: TouchEvent) => {
       if (ev.touches.length >= 2) {
         ev.preventDefault();
         isMultiTouchRef.current = true;
-        applyPinchStep(getTouchPairMetrics(ev.touches[0]!, ev.touches[1]!));
+        const pair = pickTrackedPair(ev.touches, pinchRef.current);
+        if (pair) applyPinchStep(pair);
       }
     };
 
     const onWebTouchEnd = (ev: TouchEvent) => {
       if (ev.touches.length < 2) {
-        pinchRef.current = null;
-        setTimeout(() => {
-          isMultiTouchRef.current = false;
-        }, 60);
+        endMultiTouch();
       }
     };
 
     const onWebWheel = (ev: WheelEvent) => {
       ev.preventDefault();
-      // Supports both standard mouse scroll wheel and trackpad 2-finger pinch (ctrlKey)
       const sensitivity = ev.ctrlKey ? 0.045 : 0.012;
       zoomBy(ev.deltaY * sensitivity);
     };
 
     const onContextMenu = (ev: MouseEvent) => ev.preventDefault();
 
-    node.addEventListener('touchstart', onWebTouchStart, { passive: false });
+    node.addEventListener('touchstart', handleWebStart, { passive: false });
     node.addEventListener('touchmove', onWebTouchMove, { passive: false });
     node.addEventListener('touchend', onWebTouchEnd, { passive: true });
     node.addEventListener('touchcancel', onWebTouchEnd, { passive: true });
@@ -154,14 +245,14 @@ export const LabViewport: React.FC = () => {
     node.addEventListener('contextmenu', onContextMenu);
 
     return () => {
-      node.removeEventListener('touchstart', onWebTouchStart);
+      node.removeEventListener('touchstart', handleWebStart);
       node.removeEventListener('touchmove', onWebTouchMove);
       node.removeEventListener('touchend', onWebTouchEnd);
       node.removeEventListener('touchcancel', onWebTouchEnd);
       node.removeEventListener('wheel', onWebWheel);
       node.removeEventListener('contextmenu', onContextMenu);
     };
-  }, [applyPinchStep, zoomBy]);
+  }, [applyPinchStep, endMultiTouch, handleWebStart, zoomBy]);
 
   const setPreset = useCallback((preset: '3d' | 'top') => {
     const next = preset === 'top' ? TOP_CAMERA_STATE : DEFAULT_CAMERA_STATE;
@@ -178,10 +269,7 @@ export const LabViewport: React.FC = () => {
     <View
       ref={containerRef}
       style={styles.container}
-      onTouchStart={handleTouchStart}
-      onTouchMove={handleTouchMove}
-      onTouchEnd={handleTouchEnd}
-      onTouchCancel={handleTouchEnd}
+      {...(Platform.OS !== 'web' ? multiTouchResponder.panHandlers : {})}
     >
       <LabCanvas>
         <WorkbenchScene
@@ -199,7 +287,7 @@ export const LabViewport: React.FC = () => {
         >
           <Ionicons name="hand-left-outline" size={13} color="#38BDF8" />
           <Text style={styles.gestureHintText}>
-            1-Finger Orbit · 2-Finger Pinch Zoom & Pan · Double-Tap Part for Info
+            2 Fingers: Pinch Zoom · Drag Pan · Twist Rotate
           </Text>
           <Ionicons name="close" size={13} color="#64748B" />
         </Pressable>
@@ -287,19 +375,19 @@ export const LabViewport: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#080D18',
+    backgroundColor: '#0B0F17',
     position: 'relative',
   },
   gestureHint: {
     position: 'absolute',
-    top: 12,
+    top: 10,
     alignSelf: 'center',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: 'rgba(11, 18, 32, 0.84)',
+    backgroundColor: 'rgba(11, 18, 32, 0.86)',
     borderWidth: 1,
-    borderColor: 'rgba(56, 189, 248, 0.25)',
+    borderColor: 'rgba(56, 189, 248, 0.28)',
     borderRadius: 999,
     paddingHorizontal: 12,
     paddingVertical: 6,
@@ -345,7 +433,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   camBtnActive: {
-    backgroundColor: '#06B6D4',
+    backgroundColor: '#38BDF8',
   },
   camBtnText: {
     color: '#CBD5E1',
@@ -353,6 +441,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   camBtnTextActive: {
-    color: '#080D18',
+    color: '#06131F',
   },
 });

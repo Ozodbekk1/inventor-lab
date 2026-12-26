@@ -7,6 +7,7 @@ import {
   PropertyValue,
 } from './types';
 import { EXTENDED_ELECTRONICS_CATALOG } from './catalogExtended';
+import { MORE_PARTS_CATALOG } from './catalogMoreParts';
 import { SENSORS_ROBOTICS_CATALOG } from './catalogSensorsRobotics';
 
 export const LED_COLOR_SPECS: Record<LedColor, LedColorSpec> = {
@@ -325,6 +326,7 @@ const BASE_CATALOG: Record<string, ComponentDefinition> = {
 export const COMPONENT_CATALOG: Record<ComponentType, ComponentDefinition> = {
   ...BASE_CATALOG,
   ...EXTENDED_ELECTRONICS_CATALOG,
+  ...MORE_PARTS_CATALOG,
   ...SENSORS_ROBOTICS_CATALOG,
 } as Record<ComponentType, ComponentDefinition>;
 

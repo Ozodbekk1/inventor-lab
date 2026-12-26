@@ -10,11 +10,11 @@ export interface CameraOrbitState {
   targetZ: number;
 }
 
-export const MIN_CAMERA_RADIUS = 4.2;
-export const MAX_CAMERA_RADIUS = 26.0;
-export const MIN_CAMERA_PHI = 0.09;
-export const MAX_CAMERA_PHI = 1.44;
-export const MAX_PAN_EXTENT = 8.5;
+export const MIN_CAMERA_RADIUS = 2.8;
+export const MAX_CAMERA_RADIUS = 32.0;
+export const MIN_CAMERA_PHI = 0.08;
+export const MAX_CAMERA_PHI = 1.46;
+export const MAX_PAN_EXTENT = 11.0;
 
 export const DEFAULT_CAMERA_STATE: CameraOrbitState = {
   theta: 0.42,

@@ -1,47 +1,57 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import { startBuzzerTone, stopBuzzerTone } from '../../core/audio/buzzerAudio';
 import { ComponentSimState } from '../../core/simulation/types';
+import { createRoundedPcbGeometry } from '../geometryHelpers';
 import { createLcdScreenTexture } from '../silkscreenTexture';
+import { createRelaySilkscreenTexture, createSolarCellTexture } from '../textures';
 
 /* ─── 6V Photovoltaic Solar Panel ─────────────────────────────────────────── */
 export const SolarPanelMesh: React.FC<{ sunlightPct: number }> = ({ sunlightPct }) => {
-  const sheen = 0.12 + (sunlightPct / 100) * 0.25;
+  const sheen = 0.08 + (sunlightPct / 100) * 0.22;
+  const cellTex = useMemo(() => createSolarCellTexture(), []);
+  useEffect(() => () => cellTex.dispose(), [cellTex]);
+
   return (
     <group>
       <mesh position={[0, 0.008, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[3.8, 2.7]} />
         <meshBasicMaterial color="#020617" transparent opacity={0.42} depthWrite={false} />
       </mesh>
-      {/* Brushed anodized aluminum frame */}
-      <mesh position={[0, 0.14, 0]}>
-        <boxGeometry args={[3.6, 0.22, 2.5]} />
-        <meshStandardMaterial color="#CBD5E1" metalness={0.88} roughness={0.24} />
+      {/* Brushed anodized aluminum base frame */}
+      <mesh position={[0, 0.12, 0]}>
+        <boxGeometry args={[3.6, 0.2, 2.5]} />
+        <meshStandardMaterial color="#CBD5E1" metalness={0.9} roughness={0.22} />
       </mesh>
-      {/* Deep monocrystalline silicon photovoltaic wafer */}
-      <mesh position={[0, 0.255, 0]}>
-        <boxGeometry args={[3.34, 0.04, 2.24]} />
+      {/* Raised aluminum perimeter lip framing the glass */}
+      <mesh position={[0, 0.26, -1.19]}>
+        <boxGeometry args={[3.6, 0.09, 0.12]} />
+        <meshStandardMaterial color="#E2E8F0" metalness={0.9} roughness={0.2} />
+      </mesh>
+      <mesh position={[0, 0.26, 1.19]}>
+        <boxGeometry args={[3.6, 0.09, 0.12]} />
+        <meshStandardMaterial color="#E2E8F0" metalness={0.9} roughness={0.2} />
+      </mesh>
+      <mesh position={[-1.74, 0.26, 0]}>
+        <boxGeometry args={[0.12, 0.09, 2.26]} />
+        <meshStandardMaterial color="#E2E8F0" metalness={0.9} roughness={0.2} />
+      </mesh>
+      <mesh position={[1.74, 0.26, 0]}>
+        <boxGeometry args={[0.12, 0.09, 2.26]} />
+        <meshStandardMaterial color="#E2E8F0" metalness={0.9} roughness={0.2} />
+      </mesh>
+      {/* Authentic monocrystalline silicon wafer with chamfered cells & busbars */}
+      <mesh position={[0, 0.228, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[3.36, 2.26]} />
         <meshStandardMaterial
-          color="#0C2558"
+          map={cellTex}
           emissive="#0284C7"
           emissiveIntensity={sheen}
-          roughness={0.14}
-          metalness={0.45}
+          roughness={0.12}
+          metalness={0.35}
         />
       </mesh>
-      {/* Silver busbars & cell divider grid */}
-      {[-1.12, -0.56, 0, 0.56, 1.12].map((x, i) => (
-        <mesh key={`v-${i}`} position={[x, 0.278, 0]}>
-          <boxGeometry args={[0.025, 0.006, 2.22]} />
-          <meshStandardMaterial color="#E2E8F0" metalness={0.85} roughness={0.2} />
-        </mesh>
-      ))}
-      {[-0.56, 0, 0.56].map((z, i) => (
-        <mesh key={`h-${i}`} position={[0, 0.278, z]}>
-          <boxGeometry args={[3.32, 0.006, 0.025]} />
-          <meshStandardMaterial color="#94A3B8" metalness={0.8} roughness={0.25} />
-        </mesh>
-      ))}
       {/* Terminal lugs at front edge */}
       <mesh position={[-1.25, 0.16, 1.3]}>
         <boxGeometry args={[0.24, 0.14, 0.22]} />
@@ -153,32 +163,61 @@ export const RelayMesh: React.FC<{
   isSimulating: boolean;
 }> = ({ simState, isSimulating }) => {
   const energized = isSimulating && simState?.relay?.energized === true;
+  const { pcbGeo, relayLabelTex } = useMemo(
+    () => ({
+      pcbGeo: createRoundedPcbGeometry(2.2, 1.76, 0.14, 0.12, 0.018),
+      relayLabelTex: createRelaySilkscreenTexture(),
+    }),
+    [],
+  );
+  useEffect(
+    () => () => {
+      pcbGeo.dispose();
+      relayLabelTex.dispose();
+    },
+    [pcbGeo, relayLabelTex],
+  );
+
   return (
     <group>
       <mesh position={[0, 0.008, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[2.35, 1.95]} />
         <meshBasicMaterial color="#020617" transparent opacity={0.42} depthWrite={false} />
       </mesh>
-      {/* Dark-blue relay breakout PCB */}
-      <mesh position={[0, 0.1, 0]}>
-        <boxGeometry args={[2.2, 0.14, 1.76]} />
-        <meshStandardMaterial color="#1E3A8A" roughness={0.42} />
+      {/* Beveled dark-blue relay breakout PCB */}
+      <mesh geometry={pcbGeo} position={[0, 0.1, 0]}>
+        <meshStandardMaterial color="#1E3A8A" roughness={0.38} metalness={0.12} />
       </mesh>
-      {/* Iconic sky-blue SRD-05VDC-SL-C electromagnetic relay cube */}
+      {/* Iconic sky-blue SRD-05VDC-SL-C electromagnetic relay cube + white silkscreen top */}
       <mesh position={[-0.12, 0.66, 0]}>
         <boxGeometry args={[1.15, 0.98, 1.05]} />
-        <meshStandardMaterial color="#0284C7" roughness={0.32} metalness={0.1} />
+        <meshStandardMaterial color="#0284C7" roughness={0.28} metalness={0.08} />
+      </mesh>
+      <mesh position={[-0.12, 1.155, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[1.08, 0.96]} />
+        <meshBasicMaterial map={relayLabelTex} transparent depthWrite={false} />
       </mesh>
       {/* Green 3-way screw terminal block on right (NO / COM / NC) */}
       <mesh position={[0.78, 0.42, 0]}>
         <boxGeometry args={[0.48, 0.52, 1.48]} />
-        <meshStandardMaterial color="#15803D" roughness={0.48} />
+        <meshStandardMaterial color="#15803D" roughness={0.44} />
       </mesh>
       {[-0.48, 0, 0.48].map((z, i) => (
-        <mesh key={i} position={[0.78, 0.69, z]}>
-          <cylinderGeometry args={[0.11, 0.11, 0.04, 14]} />
-          <meshStandardMaterial color="#CBD5E1" metalness={0.9} roughness={0.2} />
-        </mesh>
+        <group key={i} position={[0.78, 0.69, z]}>
+          <mesh>
+            <cylinderGeometry args={[0.11, 0.11, 0.04, 16]} />
+            <meshStandardMaterial color="#CBD5E1" metalness={0.92} roughness={0.18} />
+          </mesh>
+          {/* Phillips cross slot */}
+          <mesh position={[0, 0.024, 0]}>
+            <boxGeometry args={[0.14, 0.01, 0.025]} />
+            <meshStandardMaterial color="#334155" roughness={0.8} />
+          </mesh>
+          <mesh position={[0, 0.024, 0]}>
+            <boxGeometry args={[0.025, 0.01, 0.14]} />
+            <meshStandardMaterial color="#334155" roughness={0.8} />
+          </mesh>
+        </group>
       ))}
       {/* Glowing green energized indicator LED */}
       <mesh position={[-0.86, 0.22, 0]}>
@@ -253,13 +292,27 @@ export const RgbLedMesh: React.FC<{
   );
 };
 
-/* ─── 5V Active Piezo Buzzer (with animated acoustic rings) ───────────────── */
+/* ─── 5V Active Piezo Buzzer (with animated acoustic rings + real tone) ──── */
 export const BuzzerMesh: React.FC<{
+  id?: string;
+  soundEnabled?: boolean;
   simState?: ComponentSimState;
   isSimulating: boolean;
-}> = ({ simState, isSimulating }) => {
+}> = ({ id = 'buzzer', soundEnabled = false, simState, isSimulating }) => {
   const sounding = isSimulating && simState?.buzzer?.sounding === true;
+  const freqHz = simState?.buzzer?.frequencyHz ?? 2400;
   const waveRef = useRef<THREE.Mesh>(null);
+
+  useEffect(() => {
+    if (sounding && soundEnabled) {
+      startBuzzerTone(id, freqHz);
+    } else {
+      stopBuzzerTone(id);
+    }
+    return () => {
+      stopBuzzerTone(id);
+    };
+  }, [id, sounding, soundEnabled, freqHz]);
 
   useFrame(({ clock }) => {
     if (!waveRef.current) return;

@@ -48,6 +48,10 @@ const FONT_5X7: Record<string, string[]> = {
   '~': ['00000', '01001', '10110', '00000', '00000', '00000', '00000'],
   ':': ['00000', '00100', '00100', '00000', '00100', '00100', '00000'],
   '/': ['00001', '00010', '00100', '00100', '01000', '10000', '00000'],
+  '_': ['00000', '00000', '00000', '00000', '00000', '00000', '11111'],
+  '&': ['01100', '10010', '10100', '01000', '10101', '10010', '01101'],
+  '(': ['00010', '00100', '01000', '01000', '01000', '00100', '00010'],
+  ')': ['01000', '00100', '00010', '00010', '00010', '00100', '01000'],
   ' ': ['00000', '00000', '00000', '00000', '00000', '00000', '00000'],
 };
 
@@ -297,5 +301,47 @@ export function createLcdScreenTexture(
   }
 
   return surface.toDataTexture();
+}
+
+/**
+ * Generates a crisp pill-style 3D label texture (pure TypeScript DataTexture)
+ * that renders identically on iOS, Android (expo-gl), and Web.
+ */
+export function createBadgeLabelTexture(
+  text: string,
+  options?: {
+    bg?: [number, number, number, number];
+    border?: [number, number, number, number];
+    fg?: [number, number, number, number];
+    scale?: number;
+    padX?: number;
+    padY?: number;
+  },
+): { texture: THREE.DataTexture; aspect: number } {
+  const upper = text.toUpperCase().trim() || '?';
+  const scale = options?.scale ?? 3;
+  const padX = options?.padX ?? 12;
+  const padY = options?.padY ?? 8;
+  const bg: [number, number, number, number] = options?.bg ?? [8, 15, 29, 232];
+  const border: [number, number, number, number] = options?.border ?? [56, 189, 248, 220];
+  const fg: [number, number, number, number] = options?.fg ?? [248, 250, 252, 255];
+
+  const charW = 5 * scale;
+  const spacing = 1 * scale;
+  const textW = Math.max(charW, upper.length * (charW + spacing) - spacing);
+  const textH = 7 * scale;
+
+  const W = Math.max(32, Math.ceil(textW + padX * 2));
+  const H = Math.max(20, Math.ceil(textH + padY * 2));
+
+  const surface = new PixelSurface(W, H);
+  surface.fillRect(0, 0, W, H, bg);
+  surface.drawRectOutline(0, 0, W, H, 2, border);
+  surface.drawText(upper, W / 2, H / 2, scale, fg);
+
+  return {
+    texture: surface.toDataTexture(),
+    aspect: W / H,
+  };
 }
 

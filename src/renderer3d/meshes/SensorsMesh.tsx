@@ -1,7 +1,8 @@
-import React, { useRef } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { ComponentSimState } from '../../core/simulation/types';
+import { createLdrFaceTexture, createUltrasonicMeshTexture } from '../textures';
 
 /* ─── HC-SR04 Ultrasonic Distance Sensor ──────────────────────────────────── */
 export const UltrasonicMesh: React.FC<{
@@ -11,6 +12,8 @@ export const UltrasonicMesh: React.FC<{
   const powered = isSimulating && simState?.sensor?.powered === true;
   const triggered = isSimulating && simState?.sensor?.triggered === true;
   const pulseRef = useRef<THREE.Mesh>(null);
+  const meshTex = useMemo(() => createUltrasonicMeshTexture(), []);
+  useEffect(() => () => meshTex.dispose(), [meshTex]);
 
   useFrame(({ clock }) => {
     if (!pulseRef.current || !powered) return;
@@ -33,20 +36,27 @@ export const UltrasonicMesh: React.FC<{
         <boxGeometry args={[2.55, 1.02, 0.14]} />
         <meshStandardMaterial color="#1D4ED8" roughness={0.38} />
       </mesh>
-      {/* Twin brushed-aluminum ultrasonic transducer cans (T & R) */}
+      {/* Twin brushed-aluminum ultrasonic transducer cans (T & R) with fine metallic mesh */}
       {[-0.68, 0.68].map((x, idx) => (
         <group key={idx} position={[x, 0.58, -0.22]} rotation={[Math.PI / 2, 0, 0]}>
           <mesh>
-            <cylinderGeometry args={[0.45, 0.45, 0.62, 24]} />
-            <meshStandardMaterial color="#E2E8F0" metalness={0.92} roughness={0.18} />
+            <cylinderGeometry args={[0.45, 0.45, 0.62, 28]} />
+            <meshStandardMaterial color="#E2E8F0" metalness={0.92} roughness={0.16} />
           </mesh>
-          <mesh position={[0, -0.315, 0]}>
-            <cylinderGeometry args={[0.37, 0.37, 0.02, 22]} />
-            <meshStandardMaterial color="#1E293B" roughness={0.85} />
+          {/* Outer brushed bevel rim */}
+          <mesh position={[0, -0.31, 0]}>
+            <torusGeometry args={[0.42, 0.035, 8, 24]} />
+            <meshStandardMaterial color="#F8FAFC" metalness={0.95} roughness={0.15} />
           </mesh>
-          <mesh position={[0, -0.328, 0]}>
-            <cylinderGeometry args={[0.22, 0.22, 0.015, 18]} />
-            <meshStandardMaterial color="#94A3B8" metalness={0.8} roughness={0.3} />
+          {/* Perforated acoustic mesh grille */}
+          <mesh position={[0, -0.318, 0]} rotation={[Math.PI / 2, 0, 0]}>
+            <circleGeometry args={[0.39, 24]} />
+            <meshStandardMaterial map={meshTex} metalness={0.75} roughness={0.35} />
+          </mesh>
+          {/* Center metallic acoustic cone glint */}
+          <mesh position={[0, -0.326, 0]}>
+            <cylinderGeometry args={[0.14, 0.14, 0.012, 16]} />
+            <meshStandardMaterial color="#CBD5E1" metalness={0.88} roughness={0.22} />
           </mesh>
         </group>
       ))}
@@ -181,40 +191,54 @@ export const SoilMoistureMesh: React.FC<{
 };
 
 /* ─── CdS Photoresistor (LDR) Light Sensor ────────────────────────────────── */
-export const LightSensorMesh: React.FC<{ lightPct: number }> = ({ lightPct }) => (
-  <group>
-    <mesh position={[0, 0.008, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-      <circleGeometry args={[0.62, 20]} />
-      <meshBasicMaterial color="#020617" transparent opacity={0.4} depthWrite={false} />
-    </mesh>
-    {/* Twin leads */}
-    <mesh position={[-0.38, 0.22, 0]}>
-      <cylinderGeometry args={[0.042, 0.042, 0.42, 10]} />
-      <meshStandardMaterial color="#E2E8F0" metalness={0.9} roughness={0.18} />
-    </mesh>
-    <mesh position={[0.38, 0.22, 0]}>
-      <cylinderGeometry args={[0.042, 0.042, 0.42, 10]} />
-      <meshStandardMaterial color="#E2E8F0" metalness={0.9} roughness={0.18} />
-    </mesh>
-    {/* Ceramic oval disc head */}
-    <mesh position={[0, 0.54, 0]}>
-      <cylinderGeometry args={[0.52, 0.52, 0.18, 24]} />
-      <meshStandardMaterial color="#FDE68A" roughness={0.32} />
-    </mesh>
-    {/* Iconic crimson CdS serpentine photo-conductive tracks */}
-    {[-0.24, -0.08, 0.08, 0.24].map((z, i) => (
-      <mesh key={i} position={[0, 0.638, z]}>
-        <boxGeometry args={[0.64, 0.015, 0.065]} />
+export const LightSensorMesh: React.FC<{ lightPct: number }> = ({ lightPct }) => {
+  const faceTex = useMemo(() => createLdrFaceTexture(), []);
+  useEffect(() => () => faceTex.dispose(), [faceTex]);
+
+  return (
+    <group>
+      <mesh position={[0, 0.008, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <circleGeometry args={[0.62, 22]} />
+        <meshBasicMaterial color="#020617" transparent opacity={0.4} depthWrite={false} />
+      </mesh>
+      {/* Twin tinned leads */}
+      <mesh position={[-0.38, 0.22, 0]}>
+        <cylinderGeometry args={[0.042, 0.042, 0.42, 10]} />
+        <meshStandardMaterial color="#E2E8F0" metalness={0.92} roughness={0.16} />
+      </mesh>
+      <mesh position={[0.38, 0.22, 0]}>
+        <cylinderGeometry args={[0.042, 0.042, 0.42, 10]} />
+        <meshStandardMaterial color="#E2E8F0" metalness={0.92} roughness={0.16} />
+      </mesh>
+      {/* Ceramic disc body */}
+      <mesh position={[0, 0.54, 0]}>
+        <cylinderGeometry args={[0.52, 0.52, 0.18, 28]} />
+        <meshStandardMaterial color="#F59E0B" roughness={0.34} />
+      </mesh>
+      {/* Authentic crimson serpentine CdS photo-conductive face texture */}
+      <mesh position={[0, 0.635, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <circleGeometry args={[0.49, 28]} />
         <meshStandardMaterial
-          color="#DC2626"
+          map={faceTex}
           emissive="#F59E0B"
-          emissiveIntensity={(lightPct / 100) * 0.5}
-          roughness={0.35}
+          emissiveIntensity={(lightPct / 100) * 0.35}
+          roughness={0.2}
         />
       </mesh>
-    ))}
-  </group>
-);
+      {/* Glossy clear epoxy lens dome */}
+      <mesh position={[0, 0.64, 0]}>
+        <cylinderGeometry args={[0.48, 0.5, 0.04, 28]} />
+        <meshStandardMaterial
+          color="#FFFFFF"
+          transparent
+          opacity={0.18}
+          roughness={0.05}
+          metalness={0.1}
+        />
+      </mesh>
+    </group>
+  );
+};
 
 /* ─── HC-SR501 PIR Motion Sensor ──────────────────────────────────────────── */
 export const PirSensorMesh: React.FC<{

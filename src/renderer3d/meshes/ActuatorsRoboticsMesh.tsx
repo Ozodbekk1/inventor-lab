@@ -1,7 +1,13 @@
-import React, { useRef } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { ComponentSimState } from '../../core/simulation/types';
+import {
+  createFanFrameGeometry,
+  createRoundedPcbGeometry,
+  createTireGeometry,
+} from '../geometryHelpers';
+import { createTireTreadTexture } from '../textures';
 
 /* ─── Brushed DC Motor + Animated Maker Wheel ─────────────────────────────── */
 export const DcMotorMesh: React.FC<{
@@ -12,6 +18,21 @@ export const DcMotorMesh: React.FC<{
   const running = isSimulating && simState?.motor?.running === true;
   const rpm = simState?.motor?.rpm ?? 0;
   const dir = simState?.motor?.direction ?? 1;
+
+  const { tireGeo, treadTex } = useMemo(
+    () => ({
+      tireGeo: createTireGeometry(0.62, 0.41, 0.32),
+      treadTex: createTireTreadTexture(),
+    }),
+    [],
+  );
+  useEffect(
+    () => () => {
+      tireGeo.dispose();
+      treadTex.dispose();
+    },
+    [tireGeo, treadTex],
+  );
 
   useFrame((_, delta) => {
     if (wheelRef.current && running) {
@@ -55,15 +76,19 @@ export const DcMotorMesh: React.FC<{
           <cylinderGeometry args={[0.08, 0.08, 0.45, 12]} />
           <meshStandardMaterial color="#E2E8F0" metalness={0.92} roughness={0.16} />
         </mesh>
-        {/* Black rubber tire */}
-        <mesh rotation={[0, 0, Math.PI / 2]}>
-          <cylinderGeometry args={[0.62, 0.62, 0.34, 24]} />
-          <meshStandardMaterial color="#18181B" roughness={0.85} />
+        {/* Chamfered rubber tire ring with tread texture */}
+        <mesh geometry={tireGeo}>
+          <meshStandardMaterial map={treadTex} roughness={0.86} metalness={0.05} />
         </mesh>
         {/* Yellow wheel hub */}
         <mesh rotation={[0, 0, Math.PI / 2]}>
-          <cylinderGeometry args={[0.42, 0.42, 0.37, 18]} />
-          <meshStandardMaterial color="#FACC15" roughness={0.35} />
+          <cylinderGeometry args={[0.42, 0.42, 0.34, 20]} />
+          <meshStandardMaterial color="#FACC15" roughness={0.34} />
+        </mesh>
+        {/* Metallic axle nut */}
+        <mesh position={[0.19, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
+          <cylinderGeometry args={[0.09, 0.09, 0.05, 6]} />
+          <meshStandardMaterial color="#CBD5E1" metalness={0.92} roughness={0.18} />
         </mesh>
         {/* Contrast spoke bar so rotation speed & direction are unmistakable */}
         <mesh position={[0.19, 0, 0]}>
@@ -148,6 +173,9 @@ export const CoolingFanMesh: React.FC<{
   const running = isSimulating && simState?.motor?.running === true;
   const rpm = simState?.motor?.rpm ?? 0;
 
+  const frameGeo = useMemo(() => createFanFrameGeometry(2.28, 0.96, 0.56, 0.24), []);
+  useEffect(() => () => frameGeo.dispose(), [frameGeo]);
+
   useFrame((_, delta) => {
     if (rotorRef.current && running) {
       const speed = Math.min(35, (rpm / 60) * 0.45);
@@ -161,23 +189,17 @@ export const CoolingFanMesh: React.FC<{
         <planeGeometry args={[2.45, 2.45]} />
         <meshBasicMaterial color="#020617" transparent opacity={0.44} depthWrite={false} />
       </mesh>
-      {/* Outer square matte-black fan frame */}
-      <mesh position={[0, 0.34, -1.04]}>
-        <boxGeometry args={[2.28, 0.62, 0.2]} />
-        <meshStandardMaterial color="#18181B" roughness={0.5} />
+      {/* True rounded-corner fan housing with circular bore & 4 corner mounting holes */}
+      <mesh geometry={frameGeo} position={[0, 0.34, 0]}>
+        <meshStandardMaterial color="#18181B" roughness={0.46} metalness={0.14} />
       </mesh>
-      <mesh position={[0, 0.34, 1.04]}>
-        <boxGeometry args={[2.28, 0.62, 0.2]} />
-        <meshStandardMaterial color="#18181B" roughness={0.5} />
-      </mesh>
-      <mesh position={[-1.04, 0.34, 0]}>
-        <boxGeometry args={[0.2, 0.62, 1.9]} />
-        <meshStandardMaterial color="#18181B" roughness={0.5} />
-      </mesh>
-      <mesh position={[1.04, 0.34, 0]}>
-        <boxGeometry args={[0.2, 0.62, 1.9]} />
-        <meshStandardMaterial color="#18181B" roughness={0.5} />
-      </mesh>
+      {/* Rear 4-spoke stator motor guard */}
+      {[0, Math.PI / 2, Math.PI, -Math.PI / 2].map((ang, i) => (
+        <mesh key={i} position={[Math.cos(ang) * 0.62, 0.14, Math.sin(ang) * 0.62]} rotation={[0, -ang, 0]}>
+          <boxGeometry args={[0.72, 0.04, 0.06]} />
+          <meshStandardMaterial color="#0F172A" roughness={0.6} />
+        </mesh>
+      ))}
       {/* Spinning 7-blade impeller */}
       <group ref={rotorRef} position={[0, 0.36, 0]}>
         <mesh>
@@ -285,17 +307,41 @@ export const RobotChassisMesh: React.FC<{
     }
   });
 
+  const { tireGeo, treadTex, chassisGeo } = useMemo(
+    () => ({
+      tireGeo: createTireGeometry(0.62, 0.41, 0.32),
+      treadTex: createTireTreadTexture(),
+      chassisGeo: createRoundedPcbGeometry(2.55, 3.1, 0.14, 0.26, 0.02),
+    }),
+    [],
+  );
+  useEffect(
+    () => () => {
+      tireGeo.dispose();
+      treadTex.dispose();
+      chassisGeo.dispose();
+    },
+    [tireGeo, treadTex, chassisGeo],
+  );
+
   const renderWheel = (side: -1 | 1, ref: React.RefObject<THREE.Group | null>) => (
     <group ref={ref} position={[side * 1.56, 0.62, 0.38]}>
-      <mesh rotation={[0, 0, Math.PI / 2]}>
-        <cylinderGeometry args={[0.62, 0.62, 0.36, 24]} />
-        <meshStandardMaterial color="#18181B" roughness={0.88} />
+      {/* Chamfered rubber tire ring with tread texture */}
+      <mesh geometry={tireGeo}>
+        <meshStandardMaterial map={treadTex} roughness={0.86} metalness={0.05} />
       </mesh>
+      {/* Yellow maker wheel rim */}
       <mesh rotation={[0, 0, Math.PI / 2]}>
-        <cylinderGeometry args={[0.42, 0.42, 0.39, 18]} />
-        <meshStandardMaterial color="#FACC15" roughness={0.35} />
+        <cylinderGeometry args={[0.42, 0.42, 0.34, 20]} />
+        <meshStandardMaterial color="#FACC15" roughness={0.34} />
       </mesh>
-      <mesh position={[side * 0.2, 0, 0]}>
+      {/* Metallic center axle nut */}
+      <mesh position={[side * 0.19, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
+        <cylinderGeometry args={[0.09, 0.09, 0.05, 6]} />
+        <meshStandardMaterial color="#CBD5E1" metalness={0.92} roughness={0.18} />
+      </mesh>
+      {/* Contrast spoke bar for visible speed & direction */}
+      <mesh position={[side * 0.18, 0, 0]}>
         <boxGeometry args={[0.02, 0.72, 0.1]} />
         <meshStandardMaterial color="#111827" />
       </mesh>
@@ -308,10 +354,9 @@ export const RobotChassisMesh: React.FC<{
         <planeGeometry args={[3.75, 3.35]} />
         <meshBasicMaterial color="#020617" transparent opacity={0.45} depthWrite={false} />
       </mesh>
-      {/* Smoked carbon-acrylic 2WD chassis deck */}
-      <mesh position={[0, 0.56, 0]}>
-        <boxGeometry args={[2.55, 0.14, 3.1]} />
-        <meshStandardMaterial color="#1E293B" roughness={0.3} metalness={0.35} />
+      {/* Beveled smoked carbon-acrylic 2WD chassis deck */}
+      <mesh geometry={chassisGeo} position={[0, 0.56, 0]}>
+        <meshStandardMaterial color="#1E293B" roughness={0.28} metalness={0.38} />
       </mesh>
       {/* Twin yellow TT gearboxes underneath deck */}
       <mesh position={[-0.86, 0.36, 0.38]}>
@@ -333,11 +378,19 @@ export const RobotChassisMesh: React.FC<{
           <boxGeometry args={[1.45, 0.12, 1.45]} />
           <meshStandardMaterial color="#B91C1C" roughness={0.42} />
         </mesh>
-        {/* Finned black aluminum heatsink */}
-        <mesh position={[0, 0.34, 0.15]}>
-          <boxGeometry args={[0.88, 0.58, 0.44]} />
-          <meshStandardMaterial color="#0F172A" metalness={0.75} roughness={0.35} />
-        </mesh>
+        {/* Finned black anodized aluminum heatsink (5 individual cooling fins!) */}
+        <group position={[0, 0.34, 0.15]}>
+          <mesh position={[0, -0.22, 0]}>
+            <boxGeometry args={[0.88, 0.14, 0.44]} />
+            <meshStandardMaterial color="#0F172A" metalness={0.82} roughness={0.3} />
+          </mesh>
+          {[-0.36, -0.18, 0, 0.18, 0.36].map((fx, i) => (
+            <mesh key={i} position={[fx, 0.06, 0]}>
+              <boxGeometry args={[0.06, 0.48, 0.44]} />
+              <meshStandardMaterial color="#1E293B" metalness={0.85} roughness={0.28} />
+            </mesh>
+          ))}
+        </group>
         {/* L298N power LED */}
         <mesh position={[-0.48, 0.1, -0.45]}>
           <boxGeometry args={[0.14, 0.08, 0.12]} />
