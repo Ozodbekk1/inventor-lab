@@ -19,7 +19,19 @@ export const DiagnosticsBar: React.FC = () => {
 
   const litLeds = sim
     ? Object.values(sim.components).filter(
-        (c) => c.led && (c.led.status === 'lit' || c.led.status === 'dim'),
+        (c) =>
+          (c.led && (c.led.status === 'lit' || c.led.status === 'dim')) ||
+          c.rgbLed?.lit,
+      )
+    : [];
+  const activeActuators = sim
+    ? Object.values(sim.components).filter(
+        (c) =>
+          c.motor?.running ||
+          c.servo?.powered ||
+          c.buzzer?.sounding ||
+          c.lcd?.powered ||
+          (c.robot && c.robot.motion !== 'STOPPED'),
       )
     : [];
 
@@ -43,12 +55,21 @@ export const DiagnosticsBar: React.FC = () => {
       pillBorder = THEME.warning;
       dotColor = '#FDE68A';
       statusText = warnings[0]!.message;
-    } else if (litLeds.length > 0) {
-      const peakMa = Math.max(...litLeds.map((l) => l.led?.currentMa ?? 0));
+    } else if (litLeds.length > 0 || activeActuators.length > 0) {
+      const parts: string[] = [];
+      if (litLeds.length > 0) {
+        const peakMa = Math.max(
+          ...litLeds.map((l) => l.led?.currentMa ?? (l.currentA * 1000)),
+        );
+        parts.push(`${litLeds.length} LED (${peakMa.toFixed(1)} mA)`);
+      }
+      if (activeActuators.length > 0) {
+        parts.push(`${activeActuators.length} Active Device${activeActuators.length > 1 ? 's' : ''}`);
+      }
       pillBg = 'rgba(6, 78, 59, 0.92)';
       pillBorder = THEME.success;
       dotColor = '#34D399';
-      statusText = `DC LIVE · ${litLeds.length} LED ON · ${peakMa.toFixed(1)} mA`;
+      statusText = `DC LIVE · ${parts.join(' · ')}`;
     } else if (infos.length > 0) {
       pillBorder = THEME.primary;
       dotColor = THEME.primary;

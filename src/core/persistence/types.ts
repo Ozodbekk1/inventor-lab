@@ -50,6 +50,24 @@ export const ACHIEVEMENTS: AchievementDefinition[] = [
     description: 'Solve the Dual LED Power Balance engineering challenge.',
     icon: '🏆',
   },
+  {
+    id: 'automation_engineer',
+    title: 'Automation Engineer',
+    description: 'Build an automatic door driven by an Ultrasonic sensor and SG90 Servo.',
+    icon: '🚪',
+  },
+  {
+    id: 'greenhouse_botanist',
+    title: 'Smart Botanist',
+    description: 'Automate irrigation with a Soil Moisture sensor, Relay, and Water Pump.',
+    icon: '🌱',
+  },
+  {
+    id: 'robotics_pilot',
+    title: 'Robotics Pilot',
+    description: 'Power and drive the 2WD Robot Car Chassis forward cleanly.',
+    icon: '🤖',
+  },
 ];
 
 export function computeLevelFromXp(xp: number): {

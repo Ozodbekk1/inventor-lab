@@ -46,6 +46,8 @@ const FONT_5X7: Record<string, string[]> = {
   '-': ['00000', '00000', '00000', '11111', '00000', '00000', '00000'],
   '+': ['00000', '00100', '00100', '11111', '00100', '00100', '00000'],
   '~': ['00000', '01001', '10110', '00000', '00000', '00000', '00000'],
+  ':': ['00000', '00100', '00100', '00000', '00100', '00100', '00000'],
+  '/': ['00001', '00010', '00100', '00100', '01000', '10000', '00000'],
   ' ': ['00000', '00000', '00000', '00000', '00000', '00000', '00000'],
 };
 
@@ -228,3 +230,72 @@ export function createAtmegaChipTexture(): THREE.DataTexture {
   surface.drawText('ATMEGA328P-PU', W / 2 + 6, H / 2, 2.2, [206, 216, 228, 240]);
   return surface.toDataTexture();
 }
+
+/**
+ * Generates crisp white silkscreen pin & RF-shield markings for ESP32 DevKit v1.
+ */
+export function createEsp32SilkscreenTexture(): THREE.DataTexture {
+  const W = 384;
+  const H = 220;
+  const surface = new PixelSurface(W, H);
+  const WHITE: [number, number, number, number] = [242, 248, 252, 250];
+  const SOFT: [number, number, number, number] = [195, 214, 230, 220];
+
+  const toPx = (lx: number) => ((lx + 1.95) / 3.9) * W;
+  const toPy = (lz: number) => ((lz + 1.1) / 2.2) * H;
+
+  surface.drawText('GND', toPx(-1.25), toPy(-0.62), 1.6, WHITE);
+  surface.drawText('IO2', toPx(-0.65), toPy(-0.62), 1.6, WHITE);
+  surface.drawText('IO4', toPx(-0.05), toPy(-0.62), 1.6, WHITE);
+  surface.drawText('IO18', toPx(0.55), toPy(-0.62), 1.6, WHITE);
+
+  surface.drawText('3.3V', toPx(-1.25), toPy(0.62), 1.6, WHITE);
+  surface.drawText('GND', toPx(-0.65), toPy(0.62), 1.6, WHITE);
+  surface.drawText('IO32', toPx(0.55), toPy(0.62), 1.6, WHITE);
+  surface.drawText('ESP32', toPx(-0.85), toPy(0.0), 2.0, SOFT);
+
+  return surface.toDataTexture();
+}
+
+/**
+ * Generates live 16x2 character LCD screen texture (green or blue backlight).
+ */
+export function createLcdScreenTexture(
+  line1: string,
+  line2: string,
+  powered: boolean,
+  backlight: 'green' | 'blue',
+): THREE.DataTexture {
+  const W = 384;
+  const H = 128;
+  const surface = new PixelSurface(W, H);
+
+  const bg: [number, number, number, number] = !powered
+    ? backlight === 'blue'
+      ? [18, 32, 58, 255]
+      : [42, 62, 34, 255]
+    : backlight === 'blue'
+      ? [22, 92, 214, 255]
+      : [132, 218, 72, 255];
+
+  const fg: [number, number, number, number] =
+    backlight === 'blue' ? [236, 248, 255, 255] : [18, 42, 14, 255];
+
+  surface.fillRect(0, 0, W, H, bg);
+
+  if (powered) {
+    // Subtle 16x2 character cell grid backdrop
+    const cellBg: [number, number, number, number] =
+      backlight === 'blue' ? [16, 76, 190, 255] : [116, 200, 60, 255];
+    for (let row = 0; row < 2; row++) {
+      for (let col = 0; col < 16; col++) {
+        surface.fillRect(16 + col * 22, 20 + row * 48, 18, 36, cellBg);
+      }
+    }
+    surface.drawText(line1.slice(0, 16), W / 2, 38, 3.2, fg);
+    surface.drawText(line2.slice(0, 16), W / 2, 86, 2.8, fg);
+  }
+
+  return surface.toDataTexture();
+}
+

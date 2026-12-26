@@ -263,6 +263,43 @@ export function buildCircuitGraph(
           componentIds: [comp.id],
         });
       }
+    } else if (comp.type === 'esp32_devkit' && comp.properties.powered !== false) {
+      const v33Net = pinToNet[pinKey({ componentId: comp.id, pinId: '3v3' })];
+      const gndNet = pinToNet[pinKey({ componentId: comp.id, pinId: 'gnd1' })];
+      if (v33Net && gndNet && v33Net === gndNet) {
+        diagnostics.push({
+          id: `short-esp-${comp.id}`,
+          severity: 'error',
+          code: 'DIRECT_SHORT',
+          message: `Short circuit detected on ${comp.label}: 3.3V rail is connected directly to GND!`,
+          componentIds: [comp.id],
+        });
+      }
+    } else if (comp.type === 'raspberry_pi' && comp.properties.powered !== false) {
+      const v5Net = pinToNet[pinKey({ componentId: comp.id, pinId: '5v' })];
+      const v33Net = pinToNet[pinKey({ componentId: comp.id, pinId: '3v3' })];
+      const gndNet = pinToNet[pinKey({ componentId: comp.id, pinId: 'gnd' })];
+      if ((v5Net && gndNet && v5Net === gndNet) || (v33Net && gndNet && v33Net === gndNet)) {
+        diagnostics.push({
+          id: `short-rpi-${comp.id}`,
+          severity: 'error',
+          code: 'DIRECT_SHORT',
+          message: `Short circuit detected on ${comp.label}: power rail is shorted to GND!`,
+          componentIds: [comp.id],
+        });
+      }
+    } else if (comp.type === 'solar_panel') {
+      const posNet = pinToNet[pinKey({ componentId: comp.id, pinId: 'pos' })];
+      const negNet = pinToNet[pinKey({ componentId: comp.id, pinId: 'neg' })];
+      if (posNet && negNet && posNet === negNet) {
+        diagnostics.push({
+          id: `short-pv-${comp.id}`,
+          severity: 'warning',
+          code: 'DIRECT_SHORT',
+          message: `${comp.label} terminals (+PV and -PV) are directly shorted together.`,
+          componentIds: [comp.id],
+        });
+      }
     }
   }
 

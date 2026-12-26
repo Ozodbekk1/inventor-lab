@@ -16,25 +16,85 @@ export type LedStatus = 'off' | 'reverse_biased' | 'dim' | 'lit' | 'overcurrent'
 
 export interface ComponentSimState {
   componentId: string;
-  /** Voltage across primary terminals in Volts (positive when forward-biased for diodes) */
+  /** Voltage across primary terminals in Volts */
   voltageDropV: number;
-  /** Current through component in Amperes (signed or magnitude depending on type) */
+  /** Current through component in Amperes */
   currentA: number;
   /** Power dissipated/supplied in Watts */
   powerW: number;
-  /** LED-specific visual/electrical telemetry */
+  /** Single LED telemetry */
   led?: {
     status: LedStatus;
-    /** Normalized visual brightness 0..1 */
     brightness: number;
     forwardVoltageV: number;
     currentMa: number;
+  };
+  /** 3-Channel RGB LED telemetry */
+  rgbLed?: {
+    r: number; // 0..1 brightness
+    g: number;
+    b: number;
+    rMa: number;
+    gMa: number;
+    bMa: number;
+    hexColor: string;
+    lit: boolean;
+  };
+  /** Capacitor steady-state energy telemetry */
+  capacitor?: {
+    voltageV: number;
+    capacitanceUf: number;
+    storedEnergyUj: number;
+  };
+  /** Relay armature state */
+  relay?: {
+    energized: boolean;
+    coilVoltageV: number;
+    coilCurrentMa: number;
+  };
+  /** Active sensor live output telemetry */
+  sensor?: {
+    powered: boolean;
+    outputVoltageV: number;
+    triggered: boolean;
+    readingText: string;
+  };
+  /** Rotating actuator (DC motor, fan, pump) telemetry */
+  motor?: {
+    running: boolean;
+    rpm: number;
+    direction: 1 | -1 | 0;
+    flowLpm?: number;
+  };
+  /** SG90 Servo motor telemetry */
+  servo?: {
+    powered: boolean;
+    angleDeg: number;
+    signalVoltageV: number;
+  };
+  /** Active Piezo Buzzer telemetry */
+  buzzer?: {
+    sounding: boolean;
+    frequencyHz: number;
+  };
+  /** 16x2 LCD Display telemetry */
+  lcd?: {
+    powered: boolean;
+    line1: string;
+    line2: string;
+  };
+  /** 2WD Robot Chassis telemetry */
+  robot?: {
+    powered: boolean;
+    leftRpm: number;
+    rightRpm: number;
+    motion: 'STOPPED' | 'FORWARD' | 'TURN LEFT' | 'TURN RIGHT';
   };
   /** Switch/button closed state */
   switchClosed?: boolean;
   /** Resistor thermal warning (> 0.25W) */
   overpowered?: boolean;
-  /** Battery/Arduino short-circuit flag */
+  /** Supply short-circuit flag */
   shorted?: boolean;
 }
 
@@ -44,21 +104,12 @@ export interface SimulationResult {
   iterations: number;
   capabilities: SolverCapabilities;
   graph: CircuitGraph;
-  /** Voltage (Volts) for each electrical net id relative to circuit reference ground */
   netVoltages: Record<string, number>;
-  /** Voltage (Volts) for each pin key (`${componentId}:${pinId}`) */
   pinVoltages: Record<string, number>;
-  /** Per-component calculated telemetry */
   components: Record<string, ComponentSimState>;
-  /** Combined structural + electrical diagnostics */
   diagnostics: CircuitDiagnostic[];
 }
 
-/**
- * Pluggable solver interface designed as a clean extension point so the
- * initial deterministic DC MNA solver can be complemented or replaced by
- * a SPICE-based analog solver (e.g., ngspice-wasm) without changing UI or 3D code.
- */
 export interface ISimulationSolver {
   readonly capabilities: SolverCapabilities;
   solve(

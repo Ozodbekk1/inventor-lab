@@ -145,6 +145,93 @@ export const PropertiesSheet: React.FC = () => {
           </View>
         )}
 
+        {isSimulating && simState?.rgbLed && (
+          <View style={[styles.statusBanner, simState.rgbLed.lit ? styles.bannerGood : styles.bannerWarn]}>
+            <View style={[styles.accentDot, { backgroundColor: simState.rgbLed.hexColor }]} />
+            <Text style={styles.statusBannerText}>
+              RGB {simState.rgbLed.lit ? simState.rgbLed.hexColor.toUpperCase() : 'OFF'} · R:{simState.rgbLed.rMa} G:{simState.rgbLed.gMa} B:{simState.rgbLed.bMa} mA
+            </Text>
+          </View>
+        )}
+
+        {isSimulating && simState?.capacitor && (
+          <View style={[styles.statusBanner, styles.bannerGood]}>
+            <Ionicons name="battery-charging" size={14} color={THEME.primary} />
+            <Text style={styles.statusBannerText}>
+              Charged: {simState.capacitor.voltageV.toFixed(2)}V · Stored: {simState.capacitor.storedEnergyUj} µJ
+            </Text>
+          </View>
+        )}
+
+        {isSimulating && simState?.relay && (
+          <View style={[styles.statusBanner, simState.relay.energized ? styles.bannerGood : styles.bannerWarn]}>
+            <Ionicons name="git-branch" size={14} color={THEME.text} />
+            <Text style={styles.statusBannerText}>
+              Relay: {simState.relay.energized ? 'ENERGIZED (COM→NO)' : 'IDLE (COM→NC)'} · Coil {simState.relay.coilCurrentMa} mA
+            </Text>
+          </View>
+        )}
+
+        {isSimulating && simState?.sensor && (
+          <View style={[styles.statusBanner, simState.sensor.triggered ? styles.bannerGood : styles.bannerWarn]}>
+            <Ionicons name="radio" size={14} color={THEME.text} />
+            <Text style={styles.statusBannerText}>
+              {simState.sensor.readingText} · OUT {simState.sensor.outputVoltageV}V
+            </Text>
+          </View>
+        )}
+
+        {isSimulating && simState?.motor && (
+          <View style={[styles.statusBanner, simState.motor.running ? styles.bannerGood : styles.bannerWarn]}>
+            <Ionicons name="cog" size={14} color={THEME.text} />
+            <Text style={styles.statusBannerText}>
+              {simState.motor.running
+                ? simState.motor.flowLpm !== undefined
+                  ? `PUMPING · ${simState.motor.flowLpm} L/min`
+                  : `SPINNING · ${simState.motor.rpm} RPM (${simState.motor.direction >= 0 ? 'FWD' : 'REV'})`
+                : 'STOPPED (needs ≥ 2V)'}
+            </Text>
+          </View>
+        )}
+
+        {isSimulating && simState?.servo && (
+          <View style={[styles.statusBanner, simState.servo.powered ? styles.bannerGood : styles.bannerWarn]}>
+            <Ionicons name="compass" size={14} color={THEME.text} />
+            <Text style={styles.statusBannerText}>
+              {simState.servo.powered
+                ? `SERVO ANGLE: ${simState.servo.angleDeg}° (SIG ${simState.servo.signalVoltageV}V)`
+                : 'SERVO UNPOWERED (wire VCC & GND)'}
+            </Text>
+          </View>
+        )}
+
+        {isSimulating && simState?.buzzer && (
+          <View style={[styles.statusBanner, simState.buzzer.sounding ? styles.bannerGood : styles.bannerWarn]}>
+            <Ionicons name="volume-high" size={14} color={THEME.text} />
+            <Text style={styles.statusBannerText}>
+              {simState.buzzer.sounding ? `BEEPING · ${simState.buzzer.frequencyHz} Hz` : 'SILENT'}
+            </Text>
+          </View>
+        )}
+
+        {isSimulating && simState?.lcd && (
+          <View style={[styles.statusBanner, simState.lcd.powered ? styles.bannerGood : styles.bannerWarn]}>
+            <Ionicons name="tv" size={14} color={THEME.text} />
+            <Text style={styles.statusBannerText}>
+              {simState.lcd.powered ? `LCD ON: "${simState.lcd.line1}"` : 'LCD OFF (needs 5V on VCC)'}
+            </Text>
+          </View>
+        )}
+
+        {isSimulating && simState?.robot && (
+          <View style={[styles.statusBanner, simState.robot.motion !== 'STOPPED' ? styles.bannerGood : styles.bannerWarn]}>
+            <Ionicons name="car-sport" size={14} color={THEME.text} />
+            <Text style={styles.statusBannerText}>
+              ROBOT: {simState.robot.motion} · L:{simState.robot.leftRpm} R:{simState.robot.rightRpm} RPM
+            </Text>
+          </View>
+        )}
+
         {/* Component configurable properties */}
         {def.properties.map((prop) => {
           const currentVal = component.properties[prop.key] ?? prop.defaultValue;
@@ -162,6 +249,49 @@ export const PropertiesSheet: React.FC = () => {
                     {on ? 'ON' : 'OFF'}
                   </Text>
                 </Pressable>
+              </View>
+            );
+          }
+
+          if (prop.control === 'number') {
+            const num = Number(currentVal);
+            const min = prop.min ?? 0;
+            const max = prop.max ?? 100;
+            const step = prop.step ?? 5;
+            const pct = Math.max(0, Math.min(100, ((num - min) / Math.max(1, max - min)) * 100));
+            const setClamped = (next: number) =>
+              updateComponentProperty(
+                component.id,
+                prop.key,
+                Math.max(min, Math.min(max, Math.round(next))),
+              );
+
+            return (
+              <View key={prop.key} style={styles.propBlock}>
+                <View style={styles.propRow}>
+                  <Text style={styles.propLabel}>{prop.label}</Text>
+                  <Text style={styles.numValue}>
+                    {num}
+                    {prop.unit ?? ''}
+                  </Text>
+                </View>
+                <View style={styles.stepperTrack}>
+                  <View style={[styles.stepperFill, { width: `${pct}%` }]} />
+                </View>
+                <View style={styles.actionRow}>
+                  <Pressable onPress={() => setClamped(min)} style={styles.smallBtn}>
+                    <Text style={styles.smallBtnText}>Min</Text>
+                  </Pressable>
+                  <Pressable onPress={() => setClamped(num - step)} style={styles.smallBtn}>
+                    <Ionicons name="remove" size={15} color={THEME.text} />
+                  </Pressable>
+                  <Pressable onPress={() => setClamped(num + step)} style={styles.smallBtn}>
+                    <Ionicons name="add" size={15} color={THEME.text} />
+                  </Pressable>
+                  <Pressable onPress={() => setClamped(max)} style={styles.smallBtn}>
+                    <Text style={styles.smallBtnText}>Max</Text>
+                  </Pressable>
+                </View>
               </View>
             );
           }
@@ -409,6 +539,25 @@ const styles = StyleSheet.create({
     color: THEME.textMuted,
     fontSize: 11,
     fontWeight: '700',
+  },
+  numValue: {
+    color: THEME.primary,
+    fontSize: 12,
+    fontWeight: '900',
+    fontFamily: THEME.monoFont,
+  },
+  stepperTrack: {
+    height: 6,
+    borderRadius: 999,
+    backgroundColor: THEME.surface,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: THEME.border,
+  },
+  stepperFill: {
+    height: '100%',
+    backgroundColor: THEME.primary,
+    borderRadius: 999,
   },
   toggleBtn: {
     paddingHorizontal: 14,

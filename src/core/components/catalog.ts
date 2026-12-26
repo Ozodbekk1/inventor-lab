@@ -6,6 +6,8 @@ import {
   PinDefinition,
   PropertyValue,
 } from './types';
+import { EXTENDED_ELECTRONICS_CATALOG } from './catalogExtended';
+import { SENSORS_ROBOTICS_CATALOG } from './catalogSensorsRobotics';
 
 export const LED_COLOR_SPECS: Record<LedColor, LedColorSpec> = {
   red: {
@@ -56,7 +58,6 @@ function buildBreadboardPins(): PinDefinition[] {
   const colSpacing = 0.72;
   const startX = -((cols - 1) * colSpacing) / 2;
 
-  // Positive (+) power rail across top edge (all 4 sockets internally connected)
   for (let i = 0; i < 4; i++) {
     const x = -1.65 + i * 1.1;
     pins.push({
@@ -69,7 +70,6 @@ function buildBreadboardPins(): PinDefinition[] {
     });
   }
 
-  // Negative (-) power rail across bottom edge (all 4 sockets internally connected)
   for (let i = 0; i < 4; i++) {
     const x = -1.65 + i * 1.1;
     pins.push({
@@ -82,7 +82,6 @@ function buildBreadboardPins(): PinDefinition[] {
     });
   }
 
-  // Top terminal strips (A1..A6, B1..B6) — each column pair shares an internal vertical bus
   for (let c = 0; c < cols; c++) {
     const x = startX + c * colSpacing;
     const colNum = c + 1;
@@ -102,7 +101,6 @@ function buildBreadboardPins(): PinDefinition[] {
     });
   }
 
-  // Bottom terminal strips (C1..C6, D1..D6) — isolated across the center ravine from top strips
   for (let c = 0; c < cols; c++) {
     const x = startX + c * colSpacing;
     const colNum = c + 1;
@@ -125,32 +123,21 @@ function buildBreadboardPins(): PinDefinition[] {
   return pins;
 }
 
-export const COMPONENT_CATALOG: Record<ComponentType, ComponentDefinition> = {
+const BASE_CATALOG: Record<string, ComponentDefinition> = {
   battery_9v: {
     type: 'battery_9v',
     name: 'DC Battery Pack',
     shortName: 'Battery',
     category: 'power',
+    specBadge: '9V DC · 0.5Ω',
     description:
       'Regulated DC voltage source with realistic 0.5 Ω internal resistance for short-circuit detection.',
     footprint: { width: 1.8, height: 1.2, depth: 2.8 },
     accentColor: '#F59E0B',
     unlockLevel: 1,
     pins: [
-      {
-        id: 'pos',
-        label: '+V',
-        kind: 'power_pos',
-        polarity: 'positive',
-        localPosition: { x: -0.38, y: 0.78, z: -1.42 },
-      },
-      {
-        id: 'neg',
-        label: 'GND',
-        kind: 'power_neg',
-        polarity: 'negative',
-        localPosition: { x: 0.38, y: 0.78, z: -1.42 },
-      },
+      { id: 'pos', label: '+V', kind: 'power_pos', polarity: 'positive', localPosition: { x: -0.38, y: 0.78, z: -1.42 } },
+      { id: 'neg', label: 'GND', kind: 'power_neg', polarity: 'negative', localPosition: { x: 0.38, y: 0.78, z: -1.42 } },
     ],
     properties: [
       {
@@ -176,92 +163,27 @@ export const COMPONENT_CATALOG: Record<ComponentType, ComponentDefinition> = {
     name: 'Arduino UNO R3',
     shortName: 'Arduino UNO',
     category: 'microcontrollers',
+    specBadge: '5V / 3.3V · MCU',
     description:
       'ATmega328P development board providing regulated 5V/3.3V rails, GND, and controllable digital output pins.',
     footprint: { width: 4.4, height: 0.8, depth: 3.1 },
     accentColor: '#0EA5E9',
     unlockLevel: 1,
     pins: [
-      {
-        id: '5v',
-        label: '5V',
-        kind: 'power_pos',
-        polarity: 'positive',
-        localPosition: { x: -0.95, y: 0.52, z: 1.32 },
-      },
-      {
-        id: '3v3',
-        label: '3.3V',
-        kind: 'power_pos',
-        polarity: 'positive',
-        localPosition: { x: -1.55, y: 0.52, z: 1.32 },
-      },
-      {
-        id: 'gnd1',
-        label: 'GND',
-        kind: 'ground',
-        polarity: 'negative',
-        internalBusId: 'arduino_gnd',
-        localPosition: { x: -0.35, y: 0.52, z: 1.32 },
-      },
-      {
-        id: 'gnd2',
-        label: 'GND',
-        kind: 'ground',
-        polarity: 'negative',
-        internalBusId: 'arduino_gnd',
-        localPosition: { x: -1.55, y: 0.52, z: -1.32 },
-      },
-      {
-        id: 'd13',
-        label: 'D13',
-        kind: 'digital_io',
-        localPosition: { x: -0.95, y: 0.52, z: -1.32 },
-      },
-      {
-        id: 'd12',
-        label: 'D12',
-        kind: 'digital_io',
-        localPosition: { x: -0.35, y: 0.52, z: -1.32 },
-      },
-      {
-        id: 'd11',
-        label: 'D11',
-        kind: 'digital_io',
-        localPosition: { x: 0.25, y: 0.52, z: -1.32 },
-      },
-      {
-        id: 'd9',
-        label: 'D9',
-        kind: 'digital_io',
-        localPosition: { x: 0.85, y: 0.52, z: -1.32 },
-      },
-      {
-        id: 'a0',
-        label: 'A0',
-        kind: 'analog_in',
-        localPosition: { x: 0.85, y: 0.52, z: 1.32 },
-      },
+      { id: '5v', label: '5V', kind: 'power_pos', polarity: 'positive', localPosition: { x: -0.95, y: 0.52, z: 1.32 } },
+      { id: '3v3', label: '3.3V', kind: 'power_pos', polarity: 'positive', localPosition: { x: -1.55, y: 0.52, z: 1.32 } },
+      { id: 'gnd1', label: 'GND', kind: 'ground', polarity: 'negative', internalBusId: 'arduino_gnd', localPosition: { x: -0.35, y: 0.52, z: 1.32 } },
+      { id: 'gnd2', label: 'GND', kind: 'ground', polarity: 'negative', internalBusId: 'arduino_gnd', localPosition: { x: -1.55, y: 0.52, z: -1.32 } },
+      { id: 'd13', label: 'D13', kind: 'digital_io', localPosition: { x: -0.95, y: 0.52, z: -1.32 } },
+      { id: 'd12', label: 'D12', kind: 'digital_io', localPosition: { x: -0.35, y: 0.52, z: -1.32 } },
+      { id: 'd11', label: 'D11', kind: 'digital_io', localPosition: { x: 0.25, y: 0.52, z: -1.32 } },
+      { id: 'd9', label: 'D9', kind: 'digital_io', localPosition: { x: 0.85, y: 0.52, z: -1.32 } },
+      { id: 'a0', label: 'A0', kind: 'analog_in', localPosition: { x: 0.85, y: 0.52, z: 1.32 } },
     ],
     properties: [
-      {
-        key: 'powered',
-        label: 'USB Power',
-        control: 'boolean',
-        defaultValue: true,
-      },
-      {
-        key: 'd13High',
-        label: 'Pin D13 Output (HIGH 5V)',
-        control: 'boolean',
-        defaultValue: true,
-      },
-      {
-        key: 'd12High',
-        label: 'Pin D12 Output (HIGH 5V)',
-        control: 'boolean',
-        defaultValue: false,
-      },
+      { key: 'powered', label: 'USB Power', control: 'boolean', defaultValue: true },
+      { key: 'd13High', label: 'Pin D13 Output (HIGH 5V)', control: 'boolean', defaultValue: true },
+      { key: 'd12High', label: 'Pin D12 Output (HIGH 5V)', control: 'boolean', defaultValue: false },
     ],
     simulationModelNote:
       'Regulated 5V (0.2 Ω) and 3.3V (0.3 Ω) rails plus 5V GPIO pin drivers (25 Ω output impedance). Full ATmega328P instruction emulation is not yet implemented.',
@@ -272,6 +194,7 @@ export const COMPONENT_CATALOG: Record<ComponentType, ComponentDefinition> = {
     name: 'Solderless Breadboard',
     shortName: 'Breadboard',
     category: 'prototyping',
+    specBadge: 'MB-102 · Buses',
     description:
       'Prototyping board with real internal electrical strips: horizontal + / - power rails and vertical 2-socket terminal pairs split by the center channel.',
     footprint: { width: 4.8, height: 0.45, depth: 2.9 },
@@ -288,26 +211,15 @@ export const COMPONENT_CATALOG: Record<ComponentType, ComponentDefinition> = {
     name: 'Resistor',
     shortName: 'Resistor',
     category: 'passive',
+    specBadge: '330 Ω · 1/4W',
     description:
       'Limits electrical current according to Ohm’s Law (V = I × R) with accurate 4-band EIA color coding and 0.25W thermal warning.',
     footprint: { width: 2.2, height: 0.6, depth: 0.8 },
     accentColor: '#D97706',
     unlockLevel: 1,
     pins: [
-      {
-        id: 'a',
-        label: 'Lead A',
-        kind: 'passive',
-        polarity: 'neutral',
-        localPosition: { x: -1.05, y: 0.32, z: 0 },
-      },
-      {
-        id: 'b',
-        label: 'Lead B',
-        kind: 'passive',
-        polarity: 'neutral',
-        localPosition: { x: 1.05, y: 0.32, z: 0 },
-      },
+      { id: 'a', label: 'Lead A', kind: 'passive', polarity: 'neutral', localPosition: { x: -1.05, y: 0.32, z: 0 } },
+      { id: 'b', label: 'Lead B', kind: 'passive', polarity: 'neutral', localPosition: { x: 1.05, y: 0.32, z: 0 } },
     ],
     properties: [
       {
@@ -319,11 +231,11 @@ export const COMPONENT_CATALOG: Record<ComponentType, ComponentDefinition> = {
         options: [
           { label: '100 Ω', value: 100 },
           { label: '220 Ω', value: 220 },
-          { label: '330 Ω (Recommended for 9V)', value: 330 },
+          { label: '330 Ω (9V LED)', value: 330 },
           { label: '470 Ω', value: 470 },
-          { label: '1 kΩ (1000 Ω)', value: 1000 },
-          { label: '4.7 kΩ (4700 Ω)', value: 4700 },
-          { label: '10 kΩ (10000 Ω)', value: 10000 },
+          { label: '1 kΩ', value: 1000 },
+          { label: '4.7 kΩ', value: 4700 },
+          { label: '10 kΩ', value: 10000 },
         ],
       },
     ],
@@ -336,26 +248,15 @@ export const COMPONENT_CATALOG: Record<ComponentType, ComponentDefinition> = {
     name: '5mm LED',
     shortName: 'LED',
     category: 'output',
+    specBadge: '5mm · Vf 2.0V',
     description:
       'Light-Emitting Diode. Current flows only from Anode (+) to Cathode (-). Always use a current-limiting resistor to prevent burnout above 35 mA.',
     footprint: { width: 1.3, height: 1.4, depth: 1.3 },
     accentColor: '#EF4444',
     unlockLevel: 1,
     pins: [
-      {
-        id: 'anode',
-        label: '+ Anode',
-        kind: 'anode',
-        polarity: 'positive',
-        localPosition: { x: -0.38, y: 0.28, z: 0 },
-      },
-      {
-        id: 'cathode',
-        label: '- Cathode',
-        kind: 'cathode',
-        polarity: 'negative',
-        localPosition: { x: 0.38, y: 0.28, z: 0 },
-      },
+      { id: 'anode', label: '+ Anode', kind: 'anode', polarity: 'positive', localPosition: { x: -0.38, y: 0.28, z: 0 } },
+      { id: 'cathode', label: '- Cathode', kind: 'cathode', polarity: 'negative', localPosition: { x: 0.38, y: 0.28, z: 0 } },
     ],
     properties: [
       {
@@ -381,34 +282,18 @@ export const COMPONENT_CATALOG: Record<ComponentType, ComponentDefinition> = {
     name: 'Tactile Push Button',
     shortName: 'Button',
     category: 'input',
+    specBadge: '6×6mm · NO',
     description:
       'Normally-open push switch. Toggle or press in the inspector or directly on the bench to close the circuit.',
     footprint: { width: 1.5, height: 0.7, depth: 1.5 },
     accentColor: '#8B5CF6',
     unlockLevel: 1,
     pins: [
-      {
-        id: 'a',
-        label: 'Term A',
-        kind: 'passive',
-        polarity: 'neutral',
-        localPosition: { x: -0.68, y: 0.3, z: 0 },
-      },
-      {
-        id: 'b',
-        label: 'Term B',
-        kind: 'passive',
-        polarity: 'neutral',
-        localPosition: { x: 0.68, y: 0.3, z: 0 },
-      },
+      { id: 'a', label: 'Term A', kind: 'passive', polarity: 'neutral', localPosition: { x: -0.68, y: 0.3, z: 0 } },
+      { id: 'b', label: 'Term B', kind: 'passive', polarity: 'neutral', localPosition: { x: 0.68, y: 0.3, z: 0 } },
     ],
     properties: [
-      {
-        key: 'pressed',
-        label: 'Button Pressed (Closed)',
-        control: 'boolean',
-        defaultValue: false,
-      },
+      { key: 'pressed', label: 'Button Pressed (Closed)', control: 'boolean', defaultValue: false },
     ],
     simulationModelNote:
       'Two-state resistive switch: 0.05 Ω when pressed, 100 MΩ when released.',
@@ -419,39 +304,29 @@ export const COMPONENT_CATALOG: Record<ComponentType, ComponentDefinition> = {
     name: 'Slide Toggle Switch',
     shortName: 'Switch',
     category: 'input',
+    specBadge: 'SPST · Slide',
     description:
       'Latching SPST toggle switch that stays ON or OFF until flipped.',
     footprint: { width: 1.8, height: 0.7, depth: 1.1 },
     accentColor: '#10B981',
     unlockLevel: 1,
     pins: [
-      {
-        id: 'a',
-        label: 'COM',
-        kind: 'passive',
-        polarity: 'neutral',
-        localPosition: { x: -0.78, y: 0.3, z: 0 },
-      },
-      {
-        id: 'b',
-        label: 'OUT',
-        kind: 'passive',
-        polarity: 'neutral',
-        localPosition: { x: 0.78, y: 0.3, z: 0 },
-      },
+      { id: 'a', label: 'COM', kind: 'passive', polarity: 'neutral', localPosition: { x: -0.78, y: 0.3, z: 0 } },
+      { id: 'b', label: 'OUT', kind: 'passive', polarity: 'neutral', localPosition: { x: 0.78, y: 0.3, z: 0 } },
     ],
     properties: [
-      {
-        key: 'closed',
-        label: 'Switch ON (Closed)',
-        control: 'boolean',
-        defaultValue: true,
-      },
+      { key: 'closed', label: 'Switch ON (Closed)', control: 'boolean', defaultValue: true },
     ],
     simulationModelNote:
       'Two-state resistive switch: 0.05 Ω when closed, 100 MΩ when open.',
   },
 };
+
+export const COMPONENT_CATALOG: Record<ComponentType, ComponentDefinition> = {
+  ...BASE_CATALOG,
+  ...EXTENDED_ELECTRONICS_CATALOG,
+  ...SENSORS_ROBOTICS_CATALOG,
+} as Record<ComponentType, ComponentDefinition>;
 
 export const COMPONENT_LIST: ComponentDefinition[] = Object.values(COMPONENT_CATALOG);
 

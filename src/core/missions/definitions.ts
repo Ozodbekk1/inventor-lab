@@ -438,6 +438,237 @@ export const MISSIONS: MissionDefinition[] = [
       };
     },
   },
+
+  {
+    id: 'mission-auto-door',
+    mode: 'learn',
+    title: 'Automatic Door (Ultrasonic + Servo)',
+    subtitle: 'Sweep a servo motor open when someone approaches within 40 cm',
+    difficulty: 'intermediate',
+    xpReward: 220,
+    achievementId: 'automation_engineer',
+    brief:
+      'Power both the HC-SR04 Ultrasonic Sensor and SG90 Servo from the Arduino 5V & GND rails, then wire Ultrasonic OUT → Servo SIG. When an object approaches (< 40 cm), the servo arm swings open!',
+    steps: [
+      'Wire Arduino 5V → Ultrasonic VCC and Servo VCC.',
+      'Wire Arduino GND → Ultrasonic GND and Servo GND.',
+      'Wire Ultrasonic OUT → Servo SIG.',
+      'Press Simulate (▶) and watch the SG90 Servo arm sweep open to 180°!',
+    ],
+    hints: [
+      'Both the Ultrasonic Sensor and the SG90 Servo need 5V power and GND.',
+      'Double-tap the Ultrasonic Sensor to adjust Object Distance and test opening/closing the door!',
+    ],
+    initialComponents: [
+      {
+        id: 'door-ard',
+        type: 'arduino_uno',
+        label: 'Arduino UNO',
+        position: { x: -4.5, y: 0, z: 0 },
+        rotationY: 0,
+        properties: { powered: true, d13High: true, d12High: false },
+      },
+      {
+        id: 'door-us',
+        type: 'sensor_ultrasonic',
+        label: 'Ultrasonic Sensor',
+        position: { x: 0.5, y: 0, z: -1.8 },
+        rotationY: 0,
+        properties: { distanceCm: 20 },
+      },
+      {
+        id: 'door-srv',
+        type: 'servo_motor',
+        label: 'Door Servo SG90',
+        position: { x: 4.0, y: 0, z: 0.5 },
+        rotationY: 0,
+        properties: { fallbackAngleDeg: 0 },
+      },
+    ],
+    initialWires: [],
+    evaluate(components, _wires, sim, isSimulating) {
+      const us = components.find((c) => c.type === 'sensor_ultrasonic');
+      const srv = components.find((c) => c.type === 'servo_motor');
+      const usTriggered = Boolean(isSimulating && sim && us && sim.components[us.id]?.sensor?.triggered);
+      const srvOpen = Boolean(
+        isSimulating &&
+          sim &&
+          srv &&
+          sim.components[srv.id]?.servo?.powered &&
+          (sim.components[srv.id]?.servo?.angleDeg ?? 0) >= 140,
+      );
+      const objectives: MissionObjectiveResult[] = [
+        { id: 'us-pwr', label: 'Power Ultrasonic sensor & detect close object (< 40 cm)', passed: usTriggered },
+        { id: 'srv-open', label: 'Drive SG90 Servo open (≥ 140°) via Ultrasonic OUT', passed: srvOpen },
+      ];
+      const completed = objectives.every((o) => o.passed);
+      return {
+        missionId: this.id,
+        completed,
+        objectives,
+        score: completed ? 100 : objectives.filter((o) => o.passed).length * 45,
+        feedback: completed
+          ? 'Door unlocked! Your ultrasonic sensor now drives the SG90 servo cleanly.'
+          : 'Connect 5V & GND to both modules, wire Ultrasonic OUT → Servo SIG, and Simulate.',
+      };
+    },
+  },
+
+  {
+    id: 'mission-smart-greenhouse',
+    mode: 'learn',
+    title: 'Smart Greenhouse Irrigation',
+    subtitle: 'Trigger a water pump through a relay when soil dries out',
+    difficulty: 'intermediate',
+    xpReward: 260,
+    achievementId: 'greenhouse_botanist',
+    brief:
+      'Build an automated irrigation loop: power the Soil Moisture Sensor from Arduino 5V, wire its DO/OUT to the 5V Relay COIL+, and switch the 9V Battery into the Mini Water Pump through COM → NO!',
+    steps: [
+      'Wire Arduino 5V → Soil Sensor VCC and Arduino GND → Soil Sensor GND & Relay COIL-.',
+      'Wire Soil Sensor DO/OUT → Relay COIL+.',
+      'Wire 9V Battery +V → Relay COM, Relay NO → Water Pump +V, and Water Pump GND → Battery GND.',
+      'Press Simulate (▶) to watch the pump spray water when soil is dry!',
+    ],
+    hints: [
+      'The Soil Moisture Sensor outputs 5V on DO/OUT whenever Soil Moisture < 40%.',
+      'The Relay isolates the 5V sensor signal from the 9V high-current Water Pump circuit.',
+    ],
+    initialComponents: [
+      {
+        id: 'gh-ard',
+        type: 'arduino_uno',
+        label: 'Arduino UNO',
+        position: { x: -5.0, y: 0, z: -1.5 },
+        rotationY: 0,
+        properties: { powered: true, d13High: true, d12High: false },
+      },
+      {
+        id: 'gh-soil',
+        type: 'sensor_soil_moisture',
+        label: 'Soil Sensor',
+        position: { x: -1.0, y: 0, z: -1.5 },
+        rotationY: 0,
+        properties: { moisturePct: 20 },
+      },
+      {
+        id: 'gh-relay',
+        type: 'relay_module',
+        label: '5V Relay',
+        position: { x: 2.2, y: 0, z: -1.5 },
+        rotationY: 0,
+        properties: {},
+      },
+      {
+        id: 'gh-bat',
+        type: 'battery_9v',
+        label: '9V Pump Battery',
+        position: { x: -1.5, y: 0, z: 2.5 },
+        rotationY: 0,
+        properties: { voltage: 9 },
+      },
+      {
+        id: 'gh-pump',
+        type: 'water_pump',
+        label: 'Water Pump',
+        position: { x: 3.5, y: 0, z: 2.0 },
+        rotationY: 0,
+        properties: {},
+      },
+    ],
+    initialWires: [],
+    evaluate(components, _wires, sim, isSimulating) {
+      const soil = components.find((c) => c.type === 'sensor_soil_moisture');
+      const relay = components.find((c) => c.type === 'relay_module');
+      const pump = components.find((c) => c.type === 'water_pump');
+      const soilDry = Boolean(isSimulating && sim && soil && sim.components[soil.id]?.sensor?.triggered);
+      const relayOn = Boolean(isSimulating && sim && relay && sim.components[relay.id]?.relay?.energized);
+      const pumpOn = Boolean(isSimulating && sim && pump && sim.components[pump.id]?.motor?.running);
+
+      const objectives: MissionObjectiveResult[] = [
+        { id: 'soil-trig', label: 'Detect dry soil (< 40%) on powered Soil Sensor', passed: soilDry },
+        { id: 'relay-click', label: 'Energize the 5V Relay coil from Soil Sensor OUT', passed: relayOn },
+        { id: 'pump-run', label: 'Switch power through Relay NO to run Water Pump', passed: pumpOn },
+      ];
+      const completed = objectives.every((o) => o.passed);
+      return {
+        missionId: this.id,
+        completed,
+        objectives,
+        score: completed ? 100 : Math.round((objectives.filter((o) => o.passed).length / objectives.length) * 80),
+        feedback: completed
+          ? 'Smart Greenhouse online! Dry soil now triggers relay-isolated irrigation automatically.'
+          : 'Wire the sensor to the relay coil and route battery power through COM → NO to the pump.',
+      };
+    },
+  },
+
+  {
+    id: 'challenge-robot-drive',
+    mode: 'challenge',
+    title: '2WD Robot Rover Drive',
+    subtitle: 'Wire and drive a 2WD robot chassis forward using its L298N driver',
+    difficulty: 'advanced',
+    xpReward: 280,
+    achievementId: 'robotics_pilot',
+    brief:
+      'Power the 2WD Robot Car + L298N Chassis from a 9V Battery and send HIGH control signals to BOTH L_IN and R_IN (via Arduino D13/5V or a switch) so both wheels spin forward simultaneously!',
+    steps: [
+      'Wire 9V Battery +V → Robot VCC and Battery GND → Robot GND.',
+      'Supply ≥ 2.5V control signals to both L_IN and R_IN (with shared GND!).',
+      'Press Simulate (▶) and watch both yellow robot wheels spin forward!',
+    ],
+    hints: [
+      'Make sure the control signal source shares a common GND wire with the Robot Chassis GND.',
+      'You can route 5V (or a Toggle Switch from Battery +V) to both L_IN and R_IN.',
+    ],
+    initialComponents: [
+      {
+        id: 'rob-bat',
+        type: 'battery_9v',
+        label: '9V Drive Pack',
+        position: { x: -4.5, y: 0, z: 0 },
+        rotationY: 0,
+        properties: { voltage: 9 },
+      },
+      {
+        id: 'rob-sw',
+        type: 'toggle_switch',
+        label: 'Drive Enable',
+        position: { x: -1.5, y: 0, z: -2.5 },
+        rotationY: 0,
+        properties: { closed: true },
+      },
+      {
+        id: 'rob-car',
+        type: 'robot_chassis',
+        label: '2WD Robot Rover',
+        position: { x: 2.5, y: 0, z: 0 },
+        rotationY: 0,
+        properties: {},
+      },
+    ],
+    initialWires: [],
+    evaluate(components, _wires, sim, isSimulating) {
+      const car = components.find((c) => c.type === 'robot_chassis');
+      const rState = isSimulating && sim && car ? sim.components[car.id]?.robot : undefined;
+      const noShorts = !sim?.diagnostics.some((d) => d.code === 'DIRECT_SHORT');
+      const objectives: MissionObjectiveResult[] = [
+        { id: 'rob-pwr', label: 'Supply main power (≥ 4V) to Robot VCC & GND', passed: Boolean(rState?.powered) },
+        { id: 'rob-fwd', label: 'Drive BOTH Left & Right wheels FORWARD cleanly', passed: Boolean(rState?.motion === 'FORWARD' && noShorts) },
+      ];
+      const completed = objectives.every((o) => o.passed);
+      return {
+        missionId: this.id,
+        completed,
+        objectives,
+        score: completed ? 100 : objectives.filter((o) => o.passed).length * 45,
+        feedback: completed
+          ? 'Rover rolling forward! Both L298N channels are spinning smoothly.'
+          : 'Connect VCC/GND and energize both L_IN and R_IN to drive forward.',
+      };
+    },
+  },
 ];
 
 export function getMissionById(id: string): MissionDefinition | undefined {
@@ -507,48 +738,68 @@ export const STARTER_TEMPLATES: ProjectTemplate[] = [
       },
     ],
     wires: [
-      {
-        id: 'w-demo-1',
-        from: { componentId: 'demo-ard', pinId: '5v' },
-        to: { componentId: 'demo-bb', pinId: 'rail_pos_1' },
-        color: '#EF4444',
-      },
-      {
-        id: 'w-demo-2',
-        from: { componentId: 'demo-bb', pinId: 'rail_pos_2' },
-        to: { componentId: 'demo-sw', pinId: 'a' },
-        color: '#EF4444',
-      },
-      {
-        id: 'w-demo-3',
-        from: { componentId: 'demo-sw', pinId: 'b' },
-        to: { componentId: 'demo-res', pinId: 'a' },
-        color: '#F59E0B',
-      },
-      {
-        id: 'w-demo-4',
-        from: { componentId: 'demo-res', pinId: 'b' },
-        to: { componentId: 'demo-bb', pinId: 't4_a' },
-        color: '#10B981',
-      },
-      {
-        id: 'w-demo-5',
-        from: { componentId: 'demo-bb', pinId: 't4_b' },
-        to: { componentId: 'demo-led', pinId: 'anode' },
-        color: '#3B82F6',
-      },
-      {
-        id: 'w-demo-6',
-        from: { componentId: 'demo-led', pinId: 'cathode' },
-        to: { componentId: 'demo-bb', pinId: 'rail_neg_4' },
-        color: '#1E293B',
-      },
-      {
-        id: 'w-demo-7',
-        from: { componentId: 'demo-bb', pinId: 'rail_neg_1' },
-        to: { componentId: 'demo-ard', pinId: 'gnd1' },
-        color: '#1E293B',
-      },
+      { id: 'w-demo-1', from: { componentId: 'demo-ard', pinId: '5v' }, to: { componentId: 'demo-bb', pinId: 'rail_pos_1' }, color: '#EF4444' },
+      { id: 'w-demo-2', from: { componentId: 'demo-bb', pinId: 'rail_pos_2' }, to: { componentId: 'demo-sw', pinId: 'a' }, color: '#EF4444' },
+      { id: 'w-demo-3', from: { componentId: 'demo-sw', pinId: 'b' }, to: { componentId: 'demo-res', pinId: 'a' }, color: '#F59E0B' },
+      { id: 'w-demo-4', from: { componentId: 'demo-res', pinId: 'b' }, to: { componentId: 'demo-bb', pinId: 't4_a' }, color: '#10B981' },
+      { id: 'w-demo-5', from: { componentId: 'demo-bb', pinId: 't4_b' }, to: { componentId: 'demo-led', pinId: 'anode' }, color: '#3B82F6' },
+      { id: 'w-demo-6', from: { componentId: 'demo-led', pinId: 'cathode' }, to: { componentId: 'demo-bb', pinId: 'rail_neg_4' }, color: '#1E293B' },
+      { id: 'w-demo-7', from: { componentId: 'demo-bb', pinId: 'rail_neg_1' }, to: { componentId: 'demo-ard', pinId: 'gnd1' }, color: '#1E293B' },
+    ],
+  },
+  {
+    id: 'tpl-smart-greenhouse',
+    name: 'Smart Greenhouse Live Demo',
+    description:
+      'Automated irrigation system: Arduino UNO + Soil Moisture Sensor + 5V SPDT Relay + 9V Battery + spraying Water Pump + live backlit 16×2 LCD!',
+    tags: ['Sensors', 'Relay', 'Water Pump', 'LCD'],
+    components: [
+      { id: 'sgh-ard', type: 'arduino_uno', label: 'Arduino UNO', position: { x: -4.8, y: 0, z: -2.0 }, rotationY: 0, properties: { powered: true, d13High: true, d12High: false } },
+      { id: 'sgh-soil', type: 'sensor_soil_moisture', label: 'Soil Sensor', position: { x: -0.8, y: 0, z: -2.0 }, rotationY: 0, properties: { moisturePct: 22 } },
+      { id: 'sgh-rel', type: 'relay_module', label: '5V Relay', position: { x: 2.4, y: 0, z: -2.0 }, rotationY: 0, properties: {} },
+      { id: 'sgh-lcd', type: 'lcd_1602', label: '16×2 LCD', position: { x: -3.5, y: 0, z: 2.5 }, rotationY: 0, properties: { backlight: 'green', presetMessage: 'GREENHOUSE OK' } },
+      { id: 'sgh-bat', type: 'battery_9v', label: '9V Pump Pack', position: { x: 0.8, y: 0, z: 2.5 }, rotationY: 0, properties: { voltage: 9 } },
+      { id: 'sgh-pump', type: 'water_pump', label: 'Water Pump', position: { x: 4.5, y: 0, z: 1.5 }, rotationY: 0, properties: {} },
+    ],
+    wires: [
+      { id: 'wsgh-1', from: { componentId: 'sgh-ard', pinId: '5v' }, to: { componentId: 'sgh-soil', pinId: 'vcc' }, color: '#EF4444' },
+      { id: 'wsgh-2', from: { componentId: 'sgh-ard', pinId: 'gnd1' }, to: { componentId: 'sgh-soil', pinId: 'gnd' }, color: '#1E293B' },
+      { id: 'wsgh-3', from: { componentId: 'sgh-soil', pinId: 'out' }, to: { componentId: 'sgh-rel', pinId: 'coil_pos' }, color: '#10B981' },
+      { id: 'wsgh-4', from: { componentId: 'sgh-soil', pinId: 'gnd' }, to: { componentId: 'sgh-rel', pinId: 'coil_neg' }, color: '#1E293B' },
+      { id: 'wsgh-5', from: { componentId: 'sgh-bat', pinId: 'pos' }, to: { componentId: 'sgh-rel', pinId: 'com' }, color: '#F59E0B' },
+      { id: 'wsgh-6', from: { componentId: 'sgh-rel', pinId: 'no' }, to: { componentId: 'sgh-pump', pinId: 'pos' }, color: '#0EA5E9' },
+      { id: 'wsgh-7', from: { componentId: 'sgh-pump', pinId: 'neg' }, to: { componentId: 'sgh-bat', pinId: 'neg' }, color: '#1E293B' },
+      { id: 'wsgh-8', from: { componentId: 'sgh-ard', pinId: '5v' }, to: { componentId: 'sgh-lcd', pinId: 'vcc' }, color: '#EF4444' },
+      { id: 'wsgh-9', from: { componentId: 'sgh-ard', pinId: 'gnd2' }, to: { componentId: 'sgh-lcd', pinId: 'gnd' }, color: '#1E293B' },
+      { id: 'wsgh-10', from: { componentId: 'sgh-soil', pinId: 'out' }, to: { componentId: 'sgh-lcd', pinId: 'sig' }, color: '#3B82F6' },
+    ],
+  },
+  {
+    id: 'tpl-robotics-showcase',
+    name: 'Robotics & Actuators Showcase',
+    description:
+      'Live animated playground: 2WD Robot Car + L298N, Ultrasonic → SG90 Servo automatic arm, Solar-powered Cooling Fan, ESP32, and RGB LED!',
+    tags: ['Robotics', 'Servo', 'Solar', 'ESP32'],
+    components: [
+      { id: 'rs-ard', type: 'arduino_uno', label: 'Arduino UNO', position: { x: -4.8, y: 0, z: -2.2 }, rotationY: 0, properties: { powered: true, d13High: true, d12High: true } },
+      { id: 'rs-us', type: 'sensor_ultrasonic', label: 'Ultrasonic', position: { x: -0.6, y: 0, z: -2.6 }, rotationY: 0, properties: { distanceCm: 18 } },
+      { id: 'rs-srv', type: 'servo_motor', label: 'SG90 Servo', position: { x: 2.8, y: 0, z: -2.4 }, rotationY: 0, properties: { fallbackAngleDeg: 90 } },
+      { id: 'rs-solar', type: 'solar_panel', label: '6V Solar Panel', position: { x: -4.6, y: 0, z: 2.4 }, rotationY: 0, properties: { sunlightPct: 95 } },
+      { id: 'rs-fan', type: 'cooling_fan', label: 'Cooling Fan', position: { x: -0.6, y: 0, z: 2.4 }, rotationY: 0, properties: {} },
+      { id: 'rs-car', type: 'robot_chassis', label: '2WD Robot Car', position: { x: 3.6, y: 0, z: 1.8 }, rotationY: 0, properties: {} },
+    ],
+    wires: [
+      { id: 'wrs-1', from: { componentId: 'rs-ard', pinId: '5v' }, to: { componentId: 'rs-us', pinId: 'vcc' }, color: '#EF4444' },
+      { id: 'wrs-2', from: { componentId: 'rs-ard', pinId: 'gnd2' }, to: { componentId: 'rs-us', pinId: 'gnd' }, color: '#1E293B' },
+      { id: 'wrs-3', from: { componentId: 'rs-ard', pinId: '5v' }, to: { componentId: 'rs-srv', pinId: 'vcc' }, color: '#EF4444' },
+      { id: 'wrs-4', from: { componentId: 'rs-ard', pinId: 'gnd1' }, to: { componentId: 'rs-srv', pinId: 'gnd' }, color: '#1E293B' },
+      { id: 'wrs-5', from: { componentId: 'rs-us', pinId: 'out' }, to: { componentId: 'rs-srv', pinId: 'sig' }, color: '#F59E0B' },
+      { id: 'wrs-6', from: { componentId: 'rs-solar', pinId: 'pos' }, to: { componentId: 'rs-fan', pinId: 'pos' }, color: '#EF4444' },
+      { id: 'wrs-7', from: { componentId: 'rs-solar', pinId: 'neg' }, to: { componentId: 'rs-fan', pinId: 'neg' }, color: '#1E293B' },
+      { id: 'wrs-8', from: { componentId: 'rs-ard', pinId: '5v' }, to: { componentId: 'rs-car', pinId: 'vcc' }, color: '#EF4444' },
+      { id: 'wrs-9', from: { componentId: 'rs-ard', pinId: 'gnd1' }, to: { componentId: 'rs-car', pinId: 'gnd' }, color: '#1E293B' },
+      { id: 'wrs-10', from: { componentId: 'rs-ard', pinId: 'd13' }, to: { componentId: 'rs-car', pinId: 'l_in' }, color: '#3B82F6' },
+      { id: 'wrs-11', from: { componentId: 'rs-ard', pinId: 'd12' }, to: { componentId: 'rs-car', pinId: 'r_in' }, color: '#10B981' },
     ],
   },
   {
@@ -558,56 +809,20 @@ export const STARTER_TEMPLATES: ProjectTemplate[] = [
       'Simple 9V battery, 330 Ω resistor, and glowing Green LED demonstrating Ohm’s Law (~20 mA).',
     tags: ['DC Basics', 'Ohm’s Law'],
     components: [
-      {
-        id: 'c9-bat',
-        type: 'battery_9v',
-        label: '9V Battery',
-        position: { x: -3.5, y: 0, z: 0 },
-        rotationY: 0,
-        properties: { voltage: 9 },
-      },
-      {
-        id: 'c9-res',
-        type: 'resistor',
-        label: 'Resistor 330Ω',
-        position: { x: 0, y: 0, z: -1.6 },
-        rotationY: 0,
-        properties: { resistanceOhms: 330 },
-      },
-      {
-        id: 'c9-led',
-        type: 'led',
-        label: 'Green LED',
-        position: { x: 3.2, y: 0, z: 0 },
-        rotationY: 0,
-        properties: { color: 'green' },
-      },
+      { id: 'c9-bat', type: 'battery_9v', label: '9V Battery', position: { x: -3.5, y: 0, z: 0 }, rotationY: 0, properties: { voltage: 9 } },
+      { id: 'c9-res', type: 'resistor', label: 'Resistor 330Ω', position: { x: 0, y: 0, z: -1.6 }, rotationY: 0, properties: { resistanceOhms: 330 } },
+      { id: 'c9-led', type: 'led', label: 'Green LED', position: { x: 3.2, y: 0, z: 0 }, rotationY: 0, properties: { color: 'green' } },
     ],
     wires: [
-      {
-        id: 'w-c9-1',
-        from: { componentId: 'c9-bat', pinId: 'pos' },
-        to: { componentId: 'c9-res', pinId: 'a' },
-        color: '#EF4444',
-      },
-      {
-        id: 'w-c9-2',
-        from: { componentId: 'c9-res', pinId: 'b' },
-        to: { componentId: 'c9-led', pinId: 'anode' },
-        color: '#F59E0B',
-      },
-      {
-        id: 'w-c9-3',
-        from: { componentId: 'c9-led', pinId: 'cathode' },
-        to: { componentId: 'c9-bat', pinId: 'neg' },
-        color: '#1E293B',
-      },
+      { id: 'w-c9-1', from: { componentId: 'c9-bat', pinId: 'pos' }, to: { componentId: 'c9-res', pinId: 'a' }, color: '#EF4444' },
+      { id: 'w-c9-2', from: { componentId: 'c9-res', pinId: 'b' }, to: { componentId: 'c9-led', pinId: 'anode' }, color: '#F59E0B' },
+      { id: 'w-c9-3', from: { componentId: 'c9-led', pinId: 'cathode' }, to: { componentId: 'c9-bat', pinId: 'neg' }, color: '#1E293B' },
     ],
   },
   {
     id: 'tpl-empty-bench',
     name: 'Blank Engineering Bench',
-    description: 'Start from an empty 3D workbench in Invent Mode.',
+    description: 'Start from an empty 3D workbench in Invent Mode with all 26 components.',
     tags: ['Sandbox'],
     components: [],
     wires: [],

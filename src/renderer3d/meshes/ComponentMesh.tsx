@@ -10,6 +10,30 @@ import { BreadboardMesh } from './BreadboardMesh';
 import { LedMesh } from './LedMesh';
 import { ResistorMesh } from './ResistorMesh';
 import { PushButtonMesh, ToggleSwitchMesh } from './SwitchMesh';
+import { Esp32Mesh, RaspberryPiMesh } from './McuBoardsMesh';
+import {
+  BuzzerMesh,
+  CapacitorMesh,
+  Lcd1602Mesh,
+  PotentiometerMesh,
+  RelayMesh,
+  RgbLedMesh,
+  SolarPanelMesh,
+} from './ElectronicsExtraMesh';
+import {
+  LightSensorMesh,
+  PirSensorMesh,
+  SoilMoistureMesh,
+  TempHumidityMesh,
+  UltrasonicMesh,
+} from './SensorsMesh';
+import {
+  CoolingFanMesh,
+  DcMotorMesh,
+  RobotChassisMesh,
+  ServoMotorMesh,
+  WaterPumpMesh,
+} from './ActuatorsRoboticsMesh';
 
 interface ComponentMeshProps {
   component: PlacedComponent;
@@ -120,6 +144,64 @@ export const ComponentMesh: React.FC<ComponentMeshProps> = ({
         return <PushButtonMesh pressed={component.properties.pressed === true} />;
       case 'toggle_switch':
         return <ToggleSwitchMesh closed={component.properties.closed !== false} />;
+      case 'esp32_devkit':
+        return (
+          <Esp32Mesh
+            powered={component.properties.powered !== false}
+            gpio2High={component.properties.gpio2High !== false}
+            simState={simState}
+            isSimulating={isSimulating}
+          />
+        );
+      case 'raspberry_pi':
+        return (
+          <RaspberryPiMesh
+            powered={component.properties.powered !== false}
+            simState={simState}
+            isSimulating={isSimulating}
+          />
+        );
+      case 'solar_panel':
+        return <SolarPanelMesh sunlightPct={Number(component.properties.sunlightPct ?? 85)} />;
+      case 'capacitor':
+        return <CapacitorMesh />;
+      case 'potentiometer':
+        return <PotentiometerMesh wiperPct={Number(component.properties.wiperPct ?? 50)} />;
+      case 'relay_module':
+        return <RelayMesh simState={simState} isSimulating={isSimulating} />;
+      case 'rgb_led':
+        return <RgbLedMesh simState={simState} isSimulating={isSimulating} />;
+      case 'buzzer':
+        return <BuzzerMesh simState={simState} isSimulating={isSimulating} />;
+      case 'lcd_1602':
+        return (
+          <Lcd1602Mesh
+            backlight={String(component.properties.backlight ?? 'green')}
+            presetMessage={String(component.properties.presetMessage ?? 'INVENTOR LAB')}
+            simState={simState}
+            isSimulating={isSimulating}
+          />
+        );
+      case 'sensor_ultrasonic':
+        return <UltrasonicMesh simState={simState} isSimulating={isSimulating} />;
+      case 'sensor_temp_humidity':
+        return <TempHumidityMesh />;
+      case 'sensor_soil_moisture':
+        return <SoilMoistureMesh simState={simState} isSimulating={isSimulating} />;
+      case 'sensor_light':
+        return <LightSensorMesh lightPct={Number(component.properties.lightPct ?? 80)} />;
+      case 'sensor_pir':
+        return <PirSensorMesh simState={simState} isSimulating={isSimulating} />;
+      case 'dc_motor':
+        return <DcMotorMesh simState={simState} isSimulating={isSimulating} />;
+      case 'servo_motor':
+        return <ServoMotorMesh simState={simState} isSimulating={isSimulating} />;
+      case 'cooling_fan':
+        return <CoolingFanMesh simState={simState} isSimulating={isSimulating} />;
+      case 'water_pump':
+        return <WaterPumpMesh simState={simState} isSimulating={isSimulating} />;
+      case 'robot_chassis':
+        return <RobotChassisMesh simState={simState} isSimulating={isSimulating} />;
     }
   };
 

@@ -4,16 +4,47 @@ export type ComponentCategory =
   | 'prototyping'
   | 'passive'
   | 'output'
-  | 'input';
+  | 'input'
+  | 'sensors'
+  | 'actuators'
+  | 'robotics';
 
 export type ComponentType =
+  // Power
   | 'battery_9v'
+  | 'solar_panel'
+  // Microcontrollers & SBCs
   | 'arduino_uno'
+  | 'esp32_devkit'
+  | 'raspberry_pi'
+  // Prototyping
   | 'breadboard_mini'
+  // Passives & Switching
   | 'resistor'
+  | 'capacitor'
+  | 'potentiometer'
+  | 'relay_module'
+  // Outputs & Displays
   | 'led'
+  | 'rgb_led'
+  | 'buzzer'
+  | 'lcd_1602'
+  // Inputs
   | 'push_button'
-  | 'toggle_switch';
+  | 'toggle_switch'
+  // Sensors
+  | 'sensor_ultrasonic'
+  | 'sensor_temp_humidity'
+  | 'sensor_soil_moisture'
+  | 'sensor_light'
+  | 'sensor_pir'
+  // Actuators
+  | 'dc_motor'
+  | 'servo_motor'
+  | 'cooling_fan'
+  | 'water_pump'
+  // Robotics
+  | 'robot_chassis';
 
 export type PinKind =
   | 'power_pos'
@@ -21,6 +52,8 @@ export type PinKind =
   | 'ground'
   | 'digital_io'
   | 'analog_in'
+  | 'signal_out'
+  | 'signal_in'
   | 'anode'
   | 'cathode'
   | 'passive'
@@ -65,6 +98,7 @@ export interface ComponentDefinition {
   name: string;
   shortName: string;
   category: ComponentCategory;
+  specBadge: string;
   description: string;
   /** Physical footprint on XZ grid in workbench units */
   footprint: { width: number; height: number; depth: number };
@@ -86,7 +120,7 @@ export interface PlacedComponent {
   position: Vec3;
   /** Rotation around Y axis in degrees (0, 90, 180, 270) */
   rotationY: number;
-  /** Component-specific mutable properties (e.g. resistanceOhms, color, closed, voltage) */
+  /** Component-specific mutable properties */
   properties: Record<string, PropertyValue>;
 }
 
